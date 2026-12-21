@@ -1,0 +1,11 @@
+{
+  "name": "laser-garden",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Лазерный сад: световая головоломка",
+  "scripts": {
+    "test": "node tests/generator.test.js && node tests/smoke.test.js",
+    "start": "npx serve ."
+  },
+  "license": "MIT"
+}

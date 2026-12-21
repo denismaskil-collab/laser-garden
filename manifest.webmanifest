@@ -1,0 +1,20 @@
+{
+  "name": "Лазерный сад",
+  "short_name": "Лазерный сад",
+  "description": "Световая головоломка с зеркалами: бесконечные уровни и ежедневный сад",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06040f",
+  "theme_color": "#06040f",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
