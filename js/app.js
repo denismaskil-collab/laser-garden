@@ -10,7 +10,7 @@ const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0
 let S = DEF();
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} syncState(); };
-LGAudio.enabled = S.sound; LGAudio.music = S.music;
+LGAudio.enabled = S.sound; LGAudio.music = S.music; LGAudio.setTheme(S.theme);
 const pad = n => String(n).padStart(2, "0");
 const ds = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const today = () => ds(new Date());
@@ -67,7 +67,7 @@ function toast(text) { const t = $("toast"); t.innerHTML = "<div></div>"; t.firs
 function show(name) {
   $("menu").hidden = name !== "menu"; $("hud").hidden = name === "menu"; $("editBar").hidden = name !== "edit";
   const ed = name === "edit"; $("hUndo").hidden = ed; $("hHint").hidden = ed || (cur && cur.kind === "chaos"); $("hReset").hidden = ed;
-  if (name === "menu") { cur = null; chaos = null; tutHand = null; setTip(null); refreshMenu(); LGAudio.setMode("menu"); setHue(theme().base); }
+  if (name === "menu") { LGAudio.setBoost(1); cur = null; chaos = null; tutHand = null; setTip(null); refreshMenu(); LGAudio.setMode("menu"); setHue(theme().base); }
   else { LGAudio.setMode("play"); LGAudio.setProgress(0); }
   layout();
 }
@@ -81,7 +81,7 @@ function buildCur(kind, arg, lv, title, sub) {
     rot: m.g.map(r => r.map(c => ({ a: ang(c), t: ang(c) }))), lit: new Set(trace(m).lit), feat: featuresOf(lv) };
 }
 function openLevel(kind, arg, custom) {
-  let lv, title, sub, h;
+  let lv, title, sub, h; LGAudio.setBoost(kind === "chaos" ? 1.2 : 1);
   if (kind === "inf") { lv = generate(hashStr("inf-" + arg), levelParams(arg)); title = "Уровень " + (arg + 1); sub = tierName(arg); h = (theme().base + arg * 23) % 360; }
   else if (kind === "daily") { const di = dailyInfo(arg); lv = generate(di.seed, di.params); title = "Ежедневный сад"; sub = di.label; h = di.hue; }
   else if (kind === "chaos") { lv = generate(hashStr("chaos-" + chaos.seed + "-" + arg), chaosParams(arg)); title = "⚡ Хаос"; sub = ""; h = (arg * 41 + 300) % 360; }
@@ -290,10 +290,10 @@ function openSettings() {
   const ts = totalStars();
   sheet('<h2>Настройки</h2><div class="scroll">' + tg("tS", "Звук", S.sound) + tg("tM", "Музыка", S.music) + tg("tV", "Вибрация", S.vib) + tg("tC", "Режим для дальтоников", S.cb) + tg("tR", "Меньше эффектов", S.rm)
     + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (ts < t.need ? "lock" : "") + '">' + t.name + "<br><small>" + (ts < t.need ? "🔒 " + t.need + "⭐" : "✓") + "</small></button>").join("") + '</div>'
-    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note">Laser Garden v3.2.2</div></div>');
+    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note">Laser Garden v3.3.0</div></div>');
   const bind = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; save(); if (after) after(); openSettings(); LGAudio.init(); LGAudio.tick(); }; };
   bind("tS", "sound", () => { LGAudio.enabled = S.sound; }); bind("tM", "music", () => { LGAudio.music = S.music; }); bind("tV", "vib", () => vib(20)); bind("tC", "cb"); bind("tR", "rm");
-  document.querySelectorAll("#sheetBody [data-th]").forEach(b => { b.onclick = () => { const t = THEMES.find(x => x.id === b.dataset.th); if (ts < t.need) { toast("Нужно " + t.need + "⭐"); return; } S.theme = t.id; save(); if (!cur) setHue(t.base); openSettings(); }; });
+  document.querySelectorAll("#sheetBody [data-th]").forEach(b => { b.onclick = () => { const t = THEMES.find(x => x.id === b.dataset.th); if (ts < t.need) { toast("Нужно " + t.need + "⭐"); return; } S.theme = t.id; save(); LGAudio.setTheme(t.id); if (!cur) setHue(t.base); openSettings(); }; });
   $("tN").onclick = async () => { if (S.notify) await disableNotify(); else await enableNotify(); openSettings(); };
   $("tU").onclick = checkUpdate;
   $("tX").onclick = () => { if (confirm("Стереть весь прогресс?")) { const k = { sound: S.sound, music: S.music, vib: S.vib }; S = Object.assign(DEF(), k); save(); refreshMenu(); $("sheet").hidden = true; } };
