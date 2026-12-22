@@ -348,7 +348,7 @@ function openSettings() {
   const ts = totalStars(), lk = t => (t.season ? !S.unlock[t.id] : ts < t.need);
   sheet('<h2>Настройки</h2><div class="scroll">' + tg("tS", "Звук", S.sound) + tg("tM", "Музыка", S.music) + tg("tV", "Вибрация", S.vib) + tg("tC", "Режим для дальтоников", S.cb) + tg("tR", "Меньше эффектов", S.rm)
     + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (lk(t) ? "lock" : "") + '">' + t.name + "<br><small>" + (lk(t) ? (t.season ? "🔒 сезон" : "🔒 " + t.need + "⭐") : "✓") + "</small></button>").join("") + '</div>'
-    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note" id="offNote" style="text-align:left">Офлайн-режим: проверяю…</div><div class="note">Laser Garden v4.1.0</div></div>');
+    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note" id="offNote" style="text-align:left">Офлайн-режим: проверяю…</div><div class="note">Laser Garden v5.0.0</div></div>');
   offlineStatus().then(t => { const n = $("offNote"); if (n) n.textContent = "Офлайн-режим: " + t; });
   const bind = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; save(); if (after) after(); openSettings(); LGAudio.init(); LGAudio.tick(); }; };
   bind("tS", "sound", () => { LGAudio.enabled = S.sound; }); bind("tM", "music", () => { LGAudio.music = S.music; }); bind("tV", "vib", () => vib(20)); bind("tC", "cb"); bind("tR", "rm", () => { S.rmUser = true; S.lowres = S.rm; layout(); });
@@ -388,13 +388,19 @@ async function disableNotify() {
 }
 async function offlineStatus() {
   try {
-    if (!("caches" in window)) return "не поддерживается браузером";
+    if (!("caches" in window) || !("serviceWorker" in navigator)) return "не поддерживается браузером";
+    if (!/^https?:/.test(location.protocol)) return "работает только по https";
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return "не готов: service worker не зарегистрирован (проверь, что sw.js открывается по адресу игры)";
+    if (reg.installing) return "ещё не готов: идёт скачивание файлов. Подожди пару секунд";
     const k = (await caches.keys()).find(x => x.indexOf("laser-garden-") === 0 && x !== "lg-state");
-    if (!k) return /^https?:/.test(location.protocol) ? "ещё не готов. Открой игру с интернетом и подожди пару секунд" : "работает только по https";
-    const c = await caches.open(k), need = ["index.html", "js/app.js", "js/engine.js", "css/style.css"];
-    const ok = (await Promise.all(need.map(n => c.match(n)))).every(Boolean);
-    return ok ? "готов ✓" : "кэш неполный. Открой игру с интернетом";
-  } catch (e) { return "не удалось проверить"; }
+    if (!k) return "не готов: кэш пуст. Открой игру с интернетом и подожди";
+    const c = await caches.open(k), need = ["index.html", "js/app.js", "js/engine.js", "js/audio.js", "js/meta.js", "css/style.css", "manifest.webmanifest"];
+    const miss = []; for (const n of need) if (!(await c.match(n))) miss.push(n);
+    if (miss.length) return "кэш неполный (нет: " + miss.join(", ") + "). Открой игру с интернетом";
+    if (!navigator.serviceWorker.controller) return "кэш готов, но страницу ещё не держит service worker. Закрой игру полностью и открой снова";
+    return "готов ✓ (" + k.replace("laser-garden-", "") + ")";
+  } catch (e) { return "не удалось проверить: " + (e && e.message || e); }
 }
 let swReg = null, reloading = false;
 function offerUpdate(worker) { $("upd").hidden = false; $("updBtn").onclick = () => { $("updBtn").textContent = "…"; worker.postMessage({ type: "SKIP_WAITING" }); }; }

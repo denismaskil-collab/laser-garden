@@ -1,6 +1,9 @@
-const BUILD = "__BUILD__";
-const DEV = BUILD.indexOf("__") === 0;            // локально без подстановки хеша кэш отключён
-const CACHE = "laser-garden-" + BUILD;
+const BUILD = "__BUILD__";                         // подставляет GitHub Actions (хеш коммита)
+const VERSION = "5.0.0";                           // запасная версия кэша: офлайн работает, даже если хеш не подставили
+const STAMPED = BUILD.indexOf("__") !== 0;
+const LOCAL = /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(String(self.location && self.location.hostname || location.hostname || ""));
+const DEV = LOCAL && !STAMPED;                     // кэш выключен только при локальной разработке
+const CACHE = "laser-garden-" + (STAMPED ? BUILD : VERSION);
 const STATE = "lg-state";
 const CORE = ["./", "index.html", "css/style.css", "js/config.js", "js/engine.js", "js/audio.js", "js/meta.js", "js/app.js", "manifest.webmanifest"];
 const EXTRA = ["icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
