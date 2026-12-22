@@ -3,5 +3,5 @@
 window.LG_CONFIG = {
   PUSH_URL: "",      // например "https://laser-garden-push.<аккаунт>.workers.dev"
   VAPID_PUBLIC: "",  // публичный ключ из tools/gen-vapid.js
-  API_URL: ""        // адрес рейтинга; если пусто, берётся PUSH_URL
+  API_URL: "https://laser-garden-push.denismaskil.workers.dev"        // адрес рейтинга; если пусто, берётся PUSH_URL
 };
