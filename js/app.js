@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const cv = $("cv"); let g = cv.getContext("2d");
 const rootEl = document.documentElement, KEY = "laser-garden-v2";
 
-const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, published: 0, solved: 0, notify: false, tut2: false, freezes: 0, freezeUsed: 0, unlock: {}, event: {}, master: { level: 0, best: 0 }, nick: "", pid: "", friends: [], rmUser: false, lowres: false, perfChecked: false });
+const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, published: 0, solved: 0, notify: false, tut2: false, freezes: 0, freezeUsed: 0, unlock: {}, event: {}, master: { level: 0, best: 0 }, nick: "", pid: "", friends: [], rmUser: false, lowres: false, perfChecked: false, newThemes: [], offer: null });
 let S = DEF();
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 if (!S.pid) { const al = "abcdefghjkmnpqrstuvwxyz23456789"; S.pid = Array.from({ length: 8 }, () => al[Math.floor(Math.random() * al.length)]).join(""); }
@@ -29,7 +29,7 @@ function syncState() {
     if (navigator.setAppBadge) { if (S.notify && !S.daily[t]) navigator.setAppBadge(1).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); }
   } catch (e) {}
 }
-const theme = () => THEMES.find(t => t.id === S.theme) || THEMES[0];
+const theme = () => THEMES.find(t => t.id === (cur && cur.kind === "event" ? seasonOf(today()) : S.theme)) || THEMES[0];
 const totalStars = () => Object.values(S.inf.stars).reduce((a, b) => a + b, 0);
 const baseUrl = () => location.href.split("#")[0].split("?")[0];
 
@@ -68,12 +68,16 @@ function cellXY(x, y) { return [ox + (x + 0.5) * cs, oy + (y + 0.5) * cs]; }
 let tipTimer = 0;
 function setTip(text, ms) { const t = $("tip"); clearTimeout(tipTimer); if (!text) { t.hidden = true; return; } t.innerHTML = "<div></div>"; t.firstChild.textContent = text; t.hidden = false; if (ms) tipTimer = setTimeout(() => { t.hidden = true; }, ms); }
 let toastTimer = 0;
-function toast(text) { const t = $("toast"); t.innerHTML = "<div></div>"; t.firstChild.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3800); }
+function toast(text, onClick) {
+  const t = $("toast"); t.innerHTML = "<div></div>"; t.firstChild.textContent = text; t.hidden = false;
+  if (onClick) { t.firstChild.className = "click"; t.firstChild.onclick = () => { t.hidden = true; clearTimeout(toastTimer); onClick(); }; }
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, onClick ? 9000 : 3800);
+}
 
 function show(name) {
   $("menu").hidden = name !== "menu"; $("hud").hidden = name === "menu"; $("editBar").hidden = name !== "edit";
   const ed = name === "edit"; const ms = cur && cur.kind === "master"; $("hUndo").hidden = ed || ms; $("hHint").hidden = ed || ms || (cur && cur.kind === "chaos"); $("hReset").hidden = ed;
-  if (name === "menu") { LGAudio.setBoost(1); cur = null; chaos = null; tutHand = null; setTip(null); refreshMenu(); LGAudio.setMode("menu"); setHue(theme().base); }
+  if (name === "menu") { LGAudio.setBoost(1); cur = null; chaos = null; tutHand = null; setTip(null); refreshMenu(); LGAudio.setMode("menu"); LGAudio.setTheme(S.theme); LGAudio.setTier(0); LGAudio.setBoost(1); LGAudio.setMood(false); setHue(theme().base); if (S.solved >= 3 && !S.seen.gardenHint) { S.seen.gardenHint = 1; save(); setTimeout(() => toast("🌱 Тапни по цветку в саду: он зазвучит. А тап по его подписи откроет уровень, чтобы улучшить результат"), 700); } }
   else { LGAudio.setMode("play"); LGAudio.setProgress(0); }
   layout();
 }
@@ -88,8 +92,26 @@ function buildCur(kind, arg, lv, title, sub) {
   m.g.forEach((r, y) => r.forEach((c, x) => { if (c === "T") o.charge[x + "," + y] = 0; }));
   o.hasTimed = Object.keys(o.charge).length > 0; return o;
 }
+function musicFor(kind, arg) {
+  let th = S.theme, tier = 0, boost = 1, tense = false;
+  if (kind === "inf") tier = Math.floor(arg / 12);
+  else if (kind === "daily") tier = dailyInfo(arg).diff;
+  else if (kind === "chaos") boost = 1.2;
+  else if (kind === "master") { tier = Math.floor(arg / 6); boost = 0.92; tense = true; }
+  else if (kind === "event") { th = seasonOf(today()); tier = arg; }
+  LGAudio.setTheme(th); LGAudio.setTier(tier); LGAudio.setBoost(boost); LGAudio.setMood(tense);
+}
+function unlockTheme(id) { S.newThemes = S.newThemes || []; if (S.newThemes.indexOf(id) < 0) S.newThemes.push(id); S.offer = id; }
+function offerTheme() {
+  const id = S.offer; if (!id) return; S.offer = null; save();
+  const t = THEMES.find(x => x.id === id); if (!t) return;
+  LGAudio.achieve();
+  sheet("<h2>Открыта тема «" + t.name + "»</h2><p>" + (t.season ? "Награда сезонного сада: у темы свои цвета и своя музыка." : "У каждой темы свои цвета и своя музыка.") + '</p><div class="btns"><button class="btn pri" id="thOn">Включить</button><button class="btn" id="thLater">Позже</button></div>');
+  $("thOn").onclick = () => { S.theme = id; S.newThemes = (S.newThemes || []).filter(x => x !== id); save(); LGAudio.setTheme(cur && cur.kind === "event" ? seasonOf(today()) : id); if (!cur) setHue(t.base); $("sheet").hidden = true; toast("🎨 Тема «" + t.name + "» включена"); };
+  $("thLater").onclick = () => { $("sheet").hidden = true; };
+}
 function openLevel(kind, arg, custom) {
-  let lv, title, sub, h; LGAudio.setBoost(kind === "chaos" ? 1.2 : 1);
+  let lv, title, sub, h; musicFor(kind, arg);
   if (kind === "inf") { lv = arg <= 1 ? tutorialLevel(arg) : generate(hashStr("inf-" + arg), levelParams(arg)); title = arg <= 1 ? "Обучение" : "Уровень " + (arg + 1); sub = arg === 0 ? "уровень 1" : arg === 1 ? "цвета" : tierName(arg); h = (theme().base + arg * 23) % 360; }
   else if (kind === "daily") { const di = dailyInfo(arg); lv = generate(di.seed, di.params); title = "Ежедневный сад"; sub = di.label; h = di.hue; }
   else if (kind === "chaos") { lv = generate(hashStr("chaos-" + chaos.seed + "-" + arg), chaosParams(arg)); title = "⚡ Хаос"; sub = ""; h = (arg * 41 + 300) % 360; }
@@ -100,7 +122,7 @@ function openLevel(kind, arg, custom) {
   if (kind === "master") cur.budget = lv.par + 1;
   if (kind === "custom") cur.enc = encodeLevel(lv);
   parts.length = 0; rings.length = 0; flash = 0; tutHand = null;
-  setHue(h); $("win").hidden = true; show("play"); updateHUD(); LGAudio.setProgress(cur.lit.size / cur.total);
+  setHue(h); $("win").hidden = true; $("wMenu").hidden = false; show("play"); updateHUD(); LGAudio.setProgress(cur.lit.size / cur.total);
   if (kind === "master" && !S.seen.master) { S.seen.master = 1; save(); setTip("🎯 Мастер: ходов в обрез: идеал + 1. Без подсказок и отмены", 6000); }
   else if (kind === "inf" && arg === 0 && !S.tut) { cur.tutorial = 1; tutStage(); }
   else if (kind === "inf" && arg === 1 && !S.tut2) { cur.tutorial = 2; tutStage(); }
@@ -159,7 +181,7 @@ function checkAch(extra) {
   ACHIEVEMENTS.forEach(a => { if (!S.achv[a.id] && a.ok(S, ctx)) { S.achv[a.id] = Date.now(); LGAudio.achieve(); toast("🏆 " + a.n + ": " + a.d); } });
 }
 function winLevel() {
-  cur.over = true;
+  cur.over = true; const starsBefore = totalStars();
   const par = cur.lv.par; let stars = cur.moves <= par ? 3 : cur.moves <= par + 2 ? 2 : 1;
   if (cur.hintUsed) stars = Math.min(stars, 2);
   cur.stars = stars; flash = S.rm ? 0 : 1; vib([30, 50, 30, 50, 90]); if (cur.tutorial) { tutHand = null; setTip(null); }
@@ -188,12 +210,13 @@ function winLevel() {
   else if (cur.kind === "master") { S.master.level = Math.max(S.master.level, cur.arg + 1); S.master.best = Math.max(S.master.best, cur.arg + 1); S.solved++; }
   else if (cur.kind === "event") eventWin(stars);
   S.perfectRun = stars === 3 ? S.perfectRun + 1 : 0; S.noHintRun = cur.hintUsed ? 0 : S.noHintRun + 1;
+  THEMES.filter(t => !t.season && t.need > 0 && starsBefore < t.need && totalStars() >= t.need).forEach(t => unlockTheme(t.id));
   checkAch({ colors: cur.feat.colors, portal: cur.feat.portal, prism: cur.feat.prism, timed: cur.feat.timed }); save(); updateHUD(); setTimeout(showWin, 1200);
 }
 function eventWin(stars) {
   const wk = weekKey(today()), sn = seasonOf(today()); S.event[wk] = S.event[wk] || [0, 0, 0, 0, 0];
   S.event[wk][cur.arg] = Math.max(S.event[wk][cur.arg], stars); S.solved++;
-  if (S.event[wk].every(v => v > 0) && !S.unlock[sn]) { S.unlock[sn] = 1; setTimeout(() => { toast("🎁 Открыта тема «" + THEMES.find(t => t.id === sn).name + "»"); LGAudio.chord(4); }, 1400); }
+  if (S.event[wk].every(v => v > 0) && !S.unlock[sn]) { S.unlock[sn] = 1; unlockTheme(sn); setTimeout(() => LGAudio.chord(4), 1400); }
 }
 function startChaos() { chaos = { seed: (Math.random() * 1e9) | 0, t: 90, score: 0, k: 0, done: false }; openLevel("chaos", 0); setTip("⚡ 90 секунд. Каждый решённый уровень добавляет 8 секунд", 5000); }
 function endChaos() {
@@ -205,7 +228,7 @@ function endChaos() {
 }
 function showWin() {
   if (!cur) return;
-  $("wStars").hidden = false; $("wNext").textContent = "Дальше"; $("wShare").hidden = $("wCard").hidden = false;
+  $("wStars").hidden = false; $("wNext").textContent = "Дальше"; $("wMenu").hidden = !!cur.fromGarden; $("wShare").hidden = $("wCard").hidden = false;
   const st = $("wStars").children; for (let i = 0; i < 3; i++) { st[i].classList.remove("on"); void st[i].offsetWidth; if (i < cur.stars) st[i].classList.add("on"); }
   $("wTitle").textContent = cur.tutorial === 1 ? "Обучение пройдено!" : cur.tutorial === 2 ? "Цвета освоены!" : cur.stars === 3 ? "Идеально!" : "Свет найден";
   let t = "Ходов: " + cur.moves + " · идеал: " + cur.lv.par;
@@ -215,7 +238,8 @@ function showWin() {
   if (cur.kind === "daily") t += "\nСерия дней: " + S.streak.count + " 🔥";
   if (cur.challenge) t += "\nЦель друга: " + cur.challenge + " ход." + (cur.moves <= cur.challenge ? " Побит! 🏁" : "");
   $("wText").textContent = t; $("wText").style.whiteSpace = "pre-line";
-  $("wNext").hidden = ["inf", "master", "event"].indexOf(cur.kind) < 0 || (cur.kind === "event" && cur.arg >= EVENT_LEVELS - 1); $("wNote").textContent = ""; $("win").hidden = false;
+  if (S.offer) setTimeout(offerTheme, 700);
+  $("wNext").hidden = (["inf", "master", "event"].indexOf(cur.kind) < 0 || (cur.kind === "event" && cur.arg >= EVENT_LEVELS - 1)) && !cur.fromGarden; if (cur.fromGarden) $("wNext").textContent = "В меню"; $("wNote").textContent = ""; $("win").hidden = false;
 }
 
 function shareLink() {
@@ -338,20 +362,24 @@ function refreshMenu() {
   const sn = seasonOf(t), wk = weekKey(t), ev = S.event[wk] || [], emo = { winter: "🎄", spring: "🌷", summer: "☀️", autumn: "🍂" }[sn];
   $("eventT").textContent = emo + " Сезон"; $("eventSub").textContent = SEASONS[sn].replace(" сад", "") + " · " + ev.filter(v => v > 0).length + "/" + EVENT_LEVELS;
   $("masterSub").textContent = "ур. " + (S.master.level + 1) + " · рекорд " + S.master.best;
+  $("btnSet").textContent = "Настройки" + (S.newThemes && S.newThemes.length ? " ●" : "");
   $("achSub").textContent = Object.keys(S.achv).length + "/" + ACHIEVEMENTS.length;
   const solvedInf = Object.keys(S.inf.stars).length, bloom = solvedInf ? Math.round(100 * totalStars() / (3 * solvedInf)) : 0;
   $("statline").textContent = "Пройдено: " + S.solved + " · звёзд: " + totalStars() + " · серия: " + (streakAlive() ? S.streak.count : 0) + " 🔥 · ❄️ " + S.freezes + " · цветение " + bloom + "%";
 }
 setInterval(() => { if (!$("menu").hidden) refreshMenu(); }, 30000);
 function openSettings() {
+  const sc0 = document.querySelectorAll("#sheetBody .scroll")[0], keepTop = sc0 ? sc0.scrollTop : 0;
   const tg = (id, label, on) => '<div class="tog" id="' + id + '"><span>' + label + '</span><div class="sw ' + (on ? "on" : "") + '"></div></div>';
-  const ts = totalStars(), lk = t => (t.season ? !S.unlock[t.id] : ts < t.need);
+  const fresh = new Set(S.newThemes || []), ts = totalStars(), lk = t => (t.season ? !S.unlock[t.id] : ts < t.need);
   sheet('<h2>Настройки</h2><div class="scroll">' + tg("tS", "Звук", S.sound) + tg("tM", "Музыка", S.music) + tg("tV", "Вибрация", S.vib) + tg("tC", "Режим для дальтоников", S.cb) + tg("tR", "Меньше эффектов", S.rm)
-    + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (lk(t) ? "lock" : "") + '">' + t.name + "<br><small>" + (lk(t) ? (t.season ? "🔒 сезон" : "🔒 " + t.need + "⭐") : "✓") + "</small></button>").join("") + '</div>'
-    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note" id="offNote" style="text-align:left">Офлайн-режим: проверяю…</div><div class="note">Laser Garden v5.0.0</div></div>');
+    + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (lk(t) ? "lock" : "") + '">' + t.name + "<br><small>" + (lk(t) ? (t.season ? "🔒 сезон" : "🔒 " + t.need + "⭐") : (fresh.has(t.id) ? "новая ✨" : "✓")) + "</small></button>").join("") + '</div>'
+    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note" id="offNote" style="text-align:left">Офлайн-режим: проверяю…</div><div class="note">Laser Garden v5.3.0</div></div>');
+  { const sc1 = document.querySelectorAll("#sheetBody .scroll")[0]; if (sc1 && keepTop) sc1.scrollTop = keepTop; }
   offlineStatus().then(t => { const n = $("offNote"); if (n) n.textContent = "Офлайн-режим: " + t; });
   const bind = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; save(); if (after) after(); openSettings(); LGAudio.init(); LGAudio.tick(); }; };
   bind("tS", "sound", () => { LGAudio.enabled = S.sound; }); bind("tM", "music", () => { LGAudio.music = S.music; }); bind("tV", "vib", () => vib(20)); bind("tC", "cb"); bind("tR", "rm", () => { S.rmUser = true; S.lowres = S.rm; layout(); });
+  if (fresh.size) { S.newThemes = []; save(); refreshMenu(); }
   document.querySelectorAll("#sheetBody [data-th]").forEach(b => { b.onclick = () => { const t = THEMES.find(x => x.id === b.dataset.th); if (lk(t)) { toast(t.season ? "Пройди сезонный сад" : "Нужно " + t.need + "⭐"); return; } S.theme = t.id; save(); LGAudio.setTheme(t.id); if (!cur) setHue(t.base); openSettings(); }; });
   $("tN").onclick = async () => { if (S.notify) await disableNotify(); else await enableNotify(); openSettings(); };
   $("tU").onclick = checkUpdate;
@@ -505,9 +533,9 @@ $("btnSet").onclick = openSettings; $("btnHow").onclick = openHow; $("btnAch").o
 $("sheetClose").onclick = () => { $("sheet").hidden = true; };
 $("hBack").onclick = () => { $("win").hidden = true; show("menu"); };
 $("hUndo").onclick = doUndo; $("hHint").onclick = doHint;
-$("hReset").onclick = () => { if (cur && cur.kind !== "edit") { const ch = cur.challenge; if (cur.kind === "custom") openLevel("custom", 0, cur.lv); else openLevel(cur.kind, cur.arg); if (ch) cur.challenge = ch; } };
+$("hReset").onclick = () => { if (cur && cur.kind !== "edit") { const ch = cur.challenge, fg = cur.fromGarden; if (cur.kind === "custom") openLevel("custom", 0, cur.lv); else openLevel(cur.kind, cur.arg); if (ch) cur.challenge = ch; if (fg) cur.fromGarden = true; } };
 $("wMenu").onclick = () => { $("win").hidden = true; show("menu"); };
-$("wNext").onclick = () => { $("win").hidden = true; if (cur.kind === "chaos") startChaos(); else if (cur.kind === "master") openLevel("master", cur.failed ? cur.arg : cur.arg + 1); else if (cur.kind === "event") openLevel("event", cur.arg + 1); else openLevel("inf", cur.arg + 1); };
+$("wNext").onclick = () => { $("win").hidden = true; if (cur.fromGarden) { show("menu"); return; } if (cur.kind === "chaos") startChaos(); else if (cur.kind === "master") openLevel("master", cur.failed ? cur.arg : cur.arg + 1); else if (cur.kind === "event") openLevel("event", cur.arg + 1); else openLevel("inf", cur.arg + 1); };
 $("wShare").onclick = share; $("wCard").onclick = shareCard;
 document.querySelectorAll("#editBar [data-tool]").forEach(b => { b.onclick = () => selTool(b.dataset.tool); });
 $("eColor").onclick = () => { cur.brush = (cur.brush + 1) % ECOL.length; $("eColor").textContent = "Цвет: " + ECOL[cur.brush][1]; };
@@ -540,7 +568,7 @@ function drawBg(dt) {
   for (const f of flies) { f.y -= f.v * dt; f.x += Math.sin(T * 0.7 + f.p) * 0.0004; if (f.y < -0.05) { f.y = 1.05; f.x = Math.random(); } g.fillStyle = "hsla(" + (hue + 20) + ",90%,70%," + (0.15 + 0.2 * Math.sin(T * 2 + f.p)) + ")"; g.beginPath(); g.arc(f.x * W, f.y * H, f.s * D, 0, 6.28); g.fill(); }
   g.globalCompositeOperation = "source-over";
 }
-const gardenHits = [];
+const gardenHits = []; window.__gardenHits = gardenHits;
 const NAMES = ["Аврора", "Лира", "Нова", "Эхо", "Мираж", "Искра", "Заря", "Луми", "Вега", "Рея", "Сириус", "Луна", "Орион", "Кассия", "Мира", "Зефир", "Алиса", "Нокс", "Фея", "Пикси"];
 const plantName = (k, n) => NAMES[hashStr("nm" + k + n) % NAMES.length] + " " + (k === "d" ? "Д" : "№") + (k === "d" ? "" : n + 1);
 function gardenTap(e) {
@@ -548,17 +576,18 @@ function gardenTap(e) {
   for (const p of gardenHits) { const d = Math.hypot(p.x - px, p.y - py); if (d < bd) { bd = d; best = p; } }
   if (!best) return;
   burst(best.x, best.y, 26, best.h); ring(best.x, best.y, best.h, 70 * D); LGAudio.note(best.n % 10, 1.6, 0.2); vib(10);
-  toast("🌸 " + plantName(best.k, best.n) + " · " + (best.k === "d" ? "ежедневный сад" : "уровень " + (best.n + 1)) + " · " + "⭐".repeat(best.s));
+  const label = best.k === "d" ? "ежедневный сад " + best.d.split("-").reverse().join(".") : "уровень " + (best.n + 1);
+  toast("🌸 " + plantName(best.k, best.n) + " · " + label + " · " + "⭐".repeat(best.s) + "\n👆 Тапни здесь, чтобы перепройти и улучшить цветок", () => { LGAudio.init(); LGAudio.tick(); if (best.k === "d") openLevel("daily", best.d); else openLevel("inf", best.n); cur.fromGarden = true; });
 }
 function drawGarden() {
   gardenHits.length = 0;
-  const list = []; Object.keys(S.inf.stars).forEach(n => list.push({ n: +n, s: S.inf.stars[n], k: "i" })); Object.keys(S.daily).forEach(d => list.push({ n: hashStr(d) % 1000, s: S.daily[d].stars, k: "d" }));
+  const list = []; Object.keys(S.inf.stars).forEach(n => list.push({ n: +n, s: S.inf.stars[n], k: "i" })); Object.keys(S.daily).forEach(d => list.push({ n: hashStr(d) % 1000, s: S.daily[d].stars, k: "d", d }));
   list.sort((a, b) => a.n - b.n); const arr = list.slice(-110); g.globalCompositeOperation = "lighter";
   arr.forEach(p => {
     const r = rng(hashStr("pl" + p.k + p.n)), x = (0.04 + r() * 0.92) * W, base = H * (0.985 - r() * 0.04), hgt = H * (0.04 + p.s * 0.028 + r() * 0.05);
     const h = p.k === "d" ? 45 : (theme().base + p.n * 23) % 360, sw = Math.sin(T * 0.8 + p.n) * hgt * 0.12;
     g.strokeStyle = "hsla(" + h + ",80%,55%,.55)"; g.lineWidth = 2 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
-    const tx = x + sw, ty = base - hgt; gardenHits.push({ x: tx, y: ty, n: p.n, k: p.k, s: p.s, h }); g.fillStyle = "hsla(" + h + ",100%,70%,.85)";
+    const tx = x + sw, ty = base - hgt; gardenHits.push({ x: tx, y: ty, n: p.n, k: p.k, s: p.s, h, d: p.d }); g.fillStyle = "hsla(" + h + ",100%,70%,.85)";
     if (p.s >= 2) for (let i = 0; i < p.s + 3; i++) { const a = i / (p.s + 3) * 6.283 + T * 0.3; g.beginPath(); g.ellipse(tx + Math.cos(a) * 7 * D, ty + Math.sin(a) * 7 * D, 5 * D, 3 * D, a, 0, 6.28); g.fill(); }
     g.beginPath(); g.arc(tx, ty, (p.s >= 3 ? 4.5 : 3) * D, 0, 6.28); g.fill();
     if (p.s >= 3) { g.fillStyle = "hsla(" + h + ",100%,70%,.14)"; g.beginPath(); g.arc(tx, ty, 17 * D * (1 + 0.2 * Math.sin(T * 2 + p.n)), 0, 6.28); g.fill(); }
@@ -675,5 +704,5 @@ layout(); show("menu"); syncState();
 if (!handleHash() && S.notify && !S.daily[today()]) setTimeout(() => setTip("🌱 Ежедневный сад ждёт тебя", 6000), 500);
 requestAnimationFrame(loop); registerSW();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.sound && LGAudio.state !== "none" && LGAudio.state !== "running") setTimeout(() => { if (LGAudio.state !== "running") toast("🔇 Тапни по экрану, чтобы вернуть звук"); }, 700); });
-window.__LG = { openEvent, openRank, gardenTap, updateCharge, tryWin, openLevel, openEditor, startChaos, flip, doHint, editTap, selTool, publish, renderCard, handleHash, S: () => S, cur: () => cur, chaos: () => chaos, endChaos };
+window.__LG = { offerTheme, openEvent, openRank, gardenTap, updateCharge, tryWin, openLevel, openEditor, startChaos, flip, doHint, editTap, selTool, publish, renderCard, handleHash, S: () => S, cur: () => cur, chaos: () => chaos, endChaos };
 })();

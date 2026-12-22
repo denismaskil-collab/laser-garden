@@ -38,7 +38,9 @@ const THEMES = {
     pad: { type: "sine", att: 0.9, vol: 0.18 }, bass: { type: "sine", vol: 0.36 }, arp: { pos: [0, 2, 4, 6], type: "triangle", oct: 12, len: 2.0, att: 0.014, vol: 0.12 }, lead: { th: 0.45, type: "sine", vol: 0.11 } }
 };
 const cfg = () => THEMES[themeId] || THEMES.neon;
-const hz = s => 220 * Math.pow(2, s / 12);
+const TIER_SHIFT = [0, 2, 5, -2, 3, -4];
+let tier = 0, shift = 0, moodLp = 1, moodFb = 0;
+const hz = s => 220 * Math.pow(2, (s + shift) / 12);
 const stepLen = () => 60 / (cfg().bpm * boost) / 2;
 
 function applySession() {
@@ -51,7 +53,7 @@ function applyFx(fast) {
   if (!AC) return; const c = cfg(), t = AC.currentTime, k = fast ? 0.02 : 0.4;
   try {
     delayN.delayTime.setTargetAtTime(0.75 * 60 / (c.bpm * boost), t, k);
-    fbG.gain.setTargetAtTime(c.fb, t, k); wetG.gain.setTargetAtTime(c.wet, t, k); lp.frequency.setTargetAtTime(c.lp, t, k);
+    fbG.gain.setTargetAtTime(c.fb + moodFb, t, k); wetG.gain.setTargetAtTime(c.wet, t, k); lp.frequency.setTargetAtTime(c.lp * moodLp, t, k);
   } catch (e) {}
 }
 function init() {
@@ -119,10 +121,15 @@ function setTheme(id) {
   if (!THEMES[id] || id === themeId) return; themeId = id;
   step = Math.ceil(step / 8) * 8; if (AC) { nextT = AC.currentTime + 0.05; applyFx(false); }
 }
+function setTier(n) {
+  n = Math.max(0, n | 0); if (n === tier) return; tier = n; shift = TIER_SHIFT[n % TIER_SHIFT.length];
+  step = Math.ceil(step / 8) * 8; if (AC) nextT = AC.currentTime + 0.05;
+}
+function setMood(tense) { const l = tense ? 0.72 : 1, f = tense ? 0.12 : 0; if (l === moodLp && f === moodFb) return; moodLp = l; moodFb = f; applyFx(false); }
 function setBoost(x) { if (x === boost) return; boost = x; applyFx(false); }
 function note(i, len = 1.4, v = 0.22) {
   if (!AC || !enabled) return;
-  const sc = cfg().scale, f = 261.63 * Math.pow(2, sc[((i % sc.length) + sc.length) % sc.length] / 12), t = AC.currentTime;
+  const sc = cfg().scale, f = 261.63 * Math.pow(2, (sc[((i % sc.length) + sc.length) % sc.length] + shift) / 12), t = AC.currentTime;
   [["sine", 1, 1], ["triangle", 2, 0.4], ["sine", 3, 0.15]].forEach(([ty, m, a]) => tone(master, ty, f * m, t, len, v * a, 0.012));
 }
 function blip(f0, f1, dur, v, type) {
@@ -134,7 +141,7 @@ function blip(f0, f1, dur, v, type) {
 }
 function chord(base) { [0, 2, 4, 6, 9].forEach((n, i) => setTimeout(() => note(base + n, 2.6, 0.18), i * 110)); }
 root.LGAudio = {
-  init, note, chord, setMode, setProgress, setTheme, setBoost,
+  init, note, chord, setMode, setProgress, setTheme, setBoost, setTier, setMood, tierShift: () => shift,
   click: () => blip(900, 300, 0.06, 0.05), tick: () => blip(500, 700, 0.05, 0.04, "sine"),
   hint: () => { note(7, 0.8, 0.12); setTimeout(() => note(9, 0.8, 0.12), 120); },
   undo: () => blip(400, 200, 0.08, 0.05, "triangle"),

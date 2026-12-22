@@ -52,5 +52,12 @@ global.fetch=async()=>({ok:true,json:async()=>({top:[{rank:1,nick:"<b>x</b>",mov
 window.LG_CONFIG={API_URL:"http://x"};L.S().nick="";L.openRank();L.S().nick="Ден";L.openRank();
 L.openEditor();L.selTool("crys");L.editTap(2,2);L.editTap(2,2);L.selTool("prism");L.editTap(3,3);L.selTool("oneway");L.editTap(4,4);
 out.editorNew=[L.cur().m.g[2][2],L.cur().m.g[3][3],L.cur().m.g[4][4]];
-out.ach2=Object.keys(L.S().achv);location.hash="#daily";L.handleHash();out.dailyHash=L.cur().kind;location.hash="#chaos";L.handleHash();out.chaosHash=L.cur().kind;
+out.ach2=Object.keys(L.S().achv);
+{els.hBack.onclick();frame(3);const hits=window.__gardenHits.slice(),hi=hits.find(p=>p.k==="i"&&p.n>=2),hd=hits.find(p=>p.k==="d");const res=[];
+ for(const p of [hi,hd]){els.hBack.onclick&&L.cur()&&els.hBack.onclick();frame(2);const live=window.__gardenHits.find(q=>q.k===p.k&&q.n===p.n);L.gardenTap({clientX:live.x/2,clientY:live.y/2});els.toast.firstChild.onclick();const c=L.cur();res.push([p.k,c&&c.kind,c&&(p.k==="d"?c.arg===p.d:c.arg===p.n)]);solve();charge();const fin=[els.wNext.textContent,els.wMenu.hidden,els.wNext.hidden];els.wNext.onclick();res.push([fin,L.cur()===null])}
+ out.gardenReplay=res}
+L.openLevel("inf",2);const sh0=LGAudio.tierShift();L.openLevel("inf",30);const sh30=LGAudio.tierShift();L.openLevel("event",1);const shEv=LGAudio.tierShift();L.openLevel("master",12);const shM=LGAudio.tierShift();
+out.tiers=[sh0,sh30,shEv,shM];
+{const S=L.S();S.theme="neon";S.newThemes=[];S.offer=null;S.inf.stars={100:3,101:3,102:3,103:3,104:2};L.openLevel("inf",5);solve();charge();
+ out.offer=[S.newThemes.join(),S.offer,els.thOn&&typeof els.thOn.onclick];if(els.thOn&&els.thOn.onclick)els.thOn.onclick();out.themeOn=[S.theme,S.newThemes.length];}location.hash="#daily";L.handleHash();out.dailyHash=L.cur().kind;location.hash="#chaos";L.handleHash();out.chaosHash=L.cur().kind;
 frame(3);console.log(JSON.stringify(out));
