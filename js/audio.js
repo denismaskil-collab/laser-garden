@@ -7,7 +7,8 @@ const STEP = 0.25;
 const hz = s => 220 * Math.pow(2, s / 12);
 
 function applySession() {
-  try { if (navigator.audioSession) navigator.audioSession.type = (enabled && musicOn) ? "playback" : "ambient"; } catch (e) {}
+  try {
+    if (typeof document !== "undefined" && document.hidden) { if (navigator.audioSession) navigator.audioSession.type = "auto"; return; } if (navigator.audioSession) navigator.audioSession.type = (enabled && musicOn) ? "playback" : "ambient"; } catch (e) {}
 }
 function init() {
   if (AC) { if (AC.state !== "running" && AC.resume) AC.resume().catch(() => {}); return; }
@@ -89,8 +90,21 @@ root.LGAudio = {
   get state() { return AC ? AC.state : "none"; }
 };
 if (typeof document !== "undefined" && document.addEventListener) {
-  ["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach(ev => document.addEventListener(ev, () => init(), { capture: true, passive: true }));
-  const wake = () => { if (AC && !document.hidden && AC.state !== "running" && AC.resume) AC.resume().catch(() => {}); };
-  document.addEventListener("visibilitychange", wake); window.addEventListener("pageshow", wake); window.addEventListener("focus", wake);
+  ["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach(ev => document.addEventListener(ev, () => { if (!document.hidden) init(); }, { capture: true, passive: true }));
+  // Свернули приложение: глушим контекст и снимаем режим playback, иначе iOS продолжит играть в фоне
+  const hide = () => {
+    try { if (AC && AC.state === "running" && AC.suspend) { const p = AC.suspend(); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) {}
+  };
+  const show = () => {
+    applySession(); if (!AC) return;
+    const t0 = AC.currentTime;
+    try { const p = AC.resume && AC.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    setTimeout(() => { try { if (AC && !document.hidden && AC.state === "running" && AC.currentTime === t0) AC.suspend().then(() => AC.resume()).catch(() => {}); } catch (e) {} }, 400);
+  };
+  document.addEventListener("visibilitychange", () => (document.hidden ? hide() : show()));
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("pageshow", () => { if (!document.hidden) show(); });
+  window.addEventListener("focus", () => { if (!document.hidden && AC && AC.state !== "running") show(); });
 }
 })(window);
