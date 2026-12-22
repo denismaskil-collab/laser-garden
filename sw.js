@@ -1,5 +1,5 @@
 const BUILD = "__BUILD__";                         // подставляет GitHub Actions (хеш коммита)
-const VERSION = "5.4.1";                           // запасная версия кэша: офлайн работает, даже если хеш не подставили
+const VERSION = "5.4.2";                           // запасная версия кэша: офлайн работает, даже если хеш не подставили
 const STAMPED = BUILD.indexOf("__") !== 0;
 const LOCAL = /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(String(self.location && self.location.hostname || location.hostname || ""));
 const DEV = LOCAL && !STAMPED;                     // кэш выключен только при локальной разработке
