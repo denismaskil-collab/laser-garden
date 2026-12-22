@@ -77,7 +77,7 @@ function toast(text, onClick) {
 function show(name) {
   $("menu").hidden = name !== "menu"; $("hud").hidden = name === "menu"; $("editBar").hidden = name !== "edit";
   const ed = name === "edit"; const ms = cur && cur.kind === "master"; $("hUndo").hidden = ed || ms; $("hHint").hidden = ed || ms || (cur && cur.kind === "chaos"); $("hReset").hidden = ed;
-  if (name === "menu") { LGAudio.setBoost(1); cur = null; chaos = null; tutHand = null; setTip(null); refreshMenu(); LGAudio.setMode("menu"); LGAudio.setTheme(S.theme); LGAudio.setTier(0); LGAudio.setBoost(1); LGAudio.setMood(false); setHue(theme().base); if (S.solved >= 3 && !S.seen.gardenHint) { S.seen.gardenHint = 1; save(); setTimeout(() => toast("🌱 Тапни по цветку в саду: он зазвучит. А тап по его подписи откроет уровень, чтобы улучшить результат"), 700); } }
+  if (name === "menu") { LGAudio.setBoost(1); cur = null; chaos = null; tutHand = null; setTip(null); refreshMenu(); LGAudio.setMode("menu"); LGAudio.setTheme(S.theme); LGAudio.setTier(0); LGAudio.setBoost(1); LGAudio.setMood(false); setHue(theme().base); if (S.solved >= 3 && !S.seen.gardenHint) { S.seen.gardenHint = 1; save(); setTimeout(() => toast("🌱 Тапни по цветку в саду: он зазвучит. А если звёзд меньше трёх, тап по подписи откроет уровень, чтобы улучшить результат"), 700); } }
   else { LGAudio.setMode("play"); LGAudio.setProgress(0); }
   layout();
 }
@@ -111,6 +111,7 @@ function offerTheme() {
   $("thLater").onclick = () => { $("sheet").hidden = true; };
 }
 function openLevel(kind, arg, custom) {
+  if (kind === "daily" && arg === today() && S.daily[arg]) { toast("✅ Сегодняшний сад уже пройден. Следующий откроется через " + nextDailyIn()); return false; }
   let lv, title, sub, h; musicFor(kind, arg);
   if (kind === "inf") { lv = arg <= 1 ? tutorialLevel(arg) : generate(hashStr("inf-" + arg), levelParams(arg)); title = arg <= 1 ? "Обучение" : "Уровень " + (arg + 1); sub = arg === 0 ? "уровень 1" : arg === 1 ? "цвета" : tierName(arg); h = (theme().base + arg * 23) % 360; }
   else if (kind === "daily") { const di = dailyInfo(arg); lv = generate(di.seed, di.params); title = "Ежедневный сад"; sub = di.label; h = di.hue; }
@@ -188,7 +189,9 @@ function winLevel() {
   const n = S.rm ? 2 : 6;
   for (let i = 0; i < n; i++) setTimeout(() => { const x = ox + Math.random() * cs * C, y = oy + Math.random() * cs * R; burst(x, y, 45, hue + i * 35, 300); ring(x, y, hue + i * 35, cs * 2); }, i * 130);
   if (cur.kind === "chaos") {
-    chaos.score++; chaos.t = Math.min(130, chaos.t + 8); LGAudio.chord(0); updateHUD();
+    chaos.score++; chaos.t = Math.min(130, chaos.t + 8); LGAudio.chord(0);
+    if (chaos.score > S.chaosBest) { S.chaosBest = chaos.score; if (!chaos.rec) { chaos.rec = true; if (chaos.prevBest > 0) toast("🏆 Новый рекорд «Хаоса»!"); } checkAch(); save(); }
+    updateHUD();
     setTimeout(() => { if (cur && cur.kind === "chaos" && chaos && !chaos.done) { chaos.k++; openLevel("chaos", chaos.k); } }, 700); return;
   }
   LGAudio.chord(2);
@@ -218,12 +221,13 @@ function eventWin(stars) {
   S.event[wk][cur.arg] = Math.max(S.event[wk][cur.arg], stars); S.solved++;
   if (S.event[wk].every(v => v > 0) && !S.unlock[sn]) { S.unlock[sn] = 1; unlockTheme(sn); setTimeout(() => LGAudio.chord(4), 1400); }
 }
-function startChaos() { chaos = { seed: (Math.random() * 1e9) | 0, t: 90, score: 0, k: 0, done: false }; openLevel("chaos", 0); setTip("⚡ 90 секунд. Каждый решённый уровень добавляет 8 секунд", 5000); }
+function leaveChaos() { if (chaos && !chaos.done && chaos.score > 0) { chaos.done = true; submitScore("chaos", weekKey(today()), { score: chaos.score }); } }
+function startChaos() { chaos = { seed: (Math.random() * 1e9) | 0, t: 90, score: 0, k: 0, done: false, prevBest: S.chaosBest, rec: false }; openLevel("chaos", 0); setTip("⚡ 90 секунд. Каждый решённый уровень добавляет 8 секунд", 5000); }
 function endChaos() {
   if (!chaos || chaos.done) return; chaos.done = true; cur.over = true;
   S.chaosBest = Math.max(S.chaosBest, chaos.score); checkAch(); save(); submitScore("chaos", weekKey(today()), { score: chaos.score }); $("wShare").hidden = $("wCard").hidden = false; LGAudio.fail(); vib([60, 40, 60]);
   $("wStars").hidden = true; $("wTitle").textContent = "Время вышло ⏱";
-  $("wText").textContent = "Решено: " + chaos.score + "\nРекорд: " + S.chaosBest; $("wText").style.whiteSpace = "pre-line";
+  $("wText").textContent = "Решено: " + chaos.score + "\nРекорд: " + S.chaosBest + (chaos.rec && chaos.prevBest > 0 ? "\n🏆 Новый рекорд!" : ""); $("wText").style.whiteSpace = "pre-line";
   $("wNext").hidden = false; $("wNext").textContent = "Ещё раз"; $("wNote").textContent = ""; $("win").hidden = false;
 }
 function showWin() {
@@ -353,10 +357,12 @@ function publish() {
 
 /* ---------- menu & sheets ---------- */
 function sheet(html) { $("sheetBody").innerHTML = html; $("sheet").hidden = false; }
-function nextDailyIn() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), s = Math.floor((m - n) / 1000); return pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s % 3600 / 60)); }
+function nextDailyIn() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), s = Math.floor((m - n) / 1000); return pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s % 3600 / 60)) + ":" + pad(s % 60); }
+let menuDay = "", menuTick = 0;
 function refreshMenu() {
   const lv = S.inf.level; $("infSub").textContent = "Уровень " + (lv + 1) + " · " + tierName(lv);
   const t = today(), di = dailyInfo(t), d = S.daily[t];
+  menuDay = t; $("btnDaily").classList.toggle("done", !!d);
   $("dailySub").textContent = d ? "✓ " + "⭐".repeat(d.stars) + " · следующий через " + nextDailyIn() : di.label + " · сложность " + (di.diff + 1) + "/7";
   $("chaosSub").textContent = "рекорд " + S.chaosBest;
   const sn = seasonOf(t), wk = weekKey(t), ev = S.event[wk] || [], emo = { winter: "🎄", spring: "🌷", summer: "☀️", autumn: "🍂" }[sn];
@@ -367,14 +373,18 @@ function refreshMenu() {
   const solvedInf = Object.keys(S.inf.stars).length, bloom = solvedInf ? Math.round(100 * totalStars() / (3 * solvedInf)) : 0;
   $("statline").textContent = "Пройдено: " + S.solved + " · звёзд: " + totalStars() + " · серия: " + (streakAlive() ? S.streak.count : 0) + " 🔥 · ❄️ " + S.freezes + " · цветение " + bloom + "%";
 }
-setInterval(() => { if (!$("menu").hidden) refreshMenu(); }, 30000);
+setInterval(() => {
+  if ($("menu").hidden) return; const t = today();
+  if (t !== menuDay || ++menuTick % 30 === 0) refreshMenu();
+  else if (S.daily[t]) $("dailySub").textContent = "✓ " + "⭐".repeat(S.daily[t].stars) + " · следующий через " + nextDailyIn();
+}, 1000);
 function openSettings() {
   const sc0 = document.querySelectorAll("#sheetBody .scroll")[0], keepTop = sc0 ? sc0.scrollTop : 0;
   const tg = (id, label, on) => '<div class="tog" id="' + id + '"><span>' + label + '</span><div class="sw ' + (on ? "on" : "") + '"></div></div>';
   const fresh = new Set(S.newThemes || []), ts = totalStars(), lk = t => (t.season ? !S.unlock[t.id] : ts < t.need);
   sheet('<h2>Настройки</h2><div class="scroll">' + tg("tS", "Звук", S.sound) + tg("tM", "Музыка", S.music) + tg("tV", "Вибрация", S.vib) + tg("tC", "Режим для дальтоников", S.cb) + tg("tR", "Меньше эффектов", S.rm)
     + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (lk(t) ? "lock" : "") + '">' + t.name + "<br><small>" + (lk(t) ? (t.season ? "🔒 сезон" : "🔒 " + t.need + "⭐") : (fresh.has(t.id) ? "новая ✨" : "✓")) + "</small></button>").join("") + '</div>'
-    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note" id="offNote" style="text-align:left">Офлайн-режим: проверяю…</div><div class="note">Laser Garden v5.3.0</div></div>');
+    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note" id="offNote" style="text-align:left">Офлайн-режим: проверяю…</div><div class="note">Laser Garden v5.3.2</div></div>');
   { const sc1 = document.querySelectorAll("#sheetBody .scroll")[0]; if (sc1 && keepTop) sc1.scrollTop = keepTop; }
   offlineStatus().then(t => { const n = $("offNote"); if (n) n.textContent = "Офлайн-режим: " + t; });
   const bind = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; save(); if (after) after(); openSettings(); LGAudio.init(); LGAudio.tick(); }; };
@@ -531,10 +541,10 @@ $("btnChaos").onclick = () => { LGAudio.init(); LGAudio.tick(); startChaos(); };
 $("btnEdit").onclick = () => { LGAudio.init(); LGAudio.tick(); openEditor(); };
 $("btnSet").onclick = openSettings; $("btnHow").onclick = openHow; $("btnAch").onclick = openAch;
 $("sheetClose").onclick = () => { $("sheet").hidden = true; };
-$("hBack").onclick = () => { $("win").hidden = true; show("menu"); };
+$("hBack").onclick = () => { $("win").hidden = true; leaveChaos(); show("menu"); };
 $("hUndo").onclick = doUndo; $("hHint").onclick = doHint;
 $("hReset").onclick = () => { if (cur && cur.kind !== "edit") { const ch = cur.challenge, fg = cur.fromGarden; if (cur.kind === "custom") openLevel("custom", 0, cur.lv); else openLevel(cur.kind, cur.arg); if (ch) cur.challenge = ch; if (fg) cur.fromGarden = true; } };
-$("wMenu").onclick = () => { $("win").hidden = true; show("menu"); };
+$("wMenu").onclick = () => { $("win").hidden = true; leaveChaos(); show("menu"); };
 $("wNext").onclick = () => { $("win").hidden = true; if (cur.fromGarden) { show("menu"); return; } if (cur.kind === "chaos") startChaos(); else if (cur.kind === "master") openLevel("master", cur.failed ? cur.arg : cur.arg + 1); else if (cur.kind === "event") openLevel("event", cur.arg + 1); else openLevel("inf", cur.arg + 1); };
 $("wShare").onclick = share; $("wCard").onclick = shareCard;
 document.querySelectorAll("#editBar [data-tool]").forEach(b => { b.onclick = () => selTool(b.dataset.tool); });
@@ -577,7 +587,7 @@ function gardenTap(e) {
   if (!best) return;
   burst(best.x, best.y, 26, best.h); ring(best.x, best.y, best.h, 70 * D); LGAudio.note(best.n % 10, 1.6, 0.2); vib(10);
   const label = best.k === "d" ? "ежедневный сад " + best.d.split("-").reverse().join(".") : "уровень " + (best.n + 1);
-  toast("🌸 " + plantName(best.k, best.n) + " · " + label + " · " + "⭐".repeat(best.s) + "\n👆 Тапни здесь, чтобы перепройти и улучшить цветок", () => { LGAudio.init(); LGAudio.tick(); if (best.k === "d") openLevel("daily", best.d); else openLevel("inf", best.n); cur.fromGarden = true; });
+  toast("🌸 " + plantName(best.k, best.n) + " · " + label + " · " + "⭐".repeat(best.s) + (best.s >= 3 || (best.k === "d" && best.d === today()) ? "" : "\n👆 Тапни здесь, чтобы перепройти и улучшить цветок"), best.s >= 3 || (best.k === "d" && best.d === today()) ? null : () => { LGAudio.init(); LGAudio.tick(); if (best.k === "d") openLevel("daily", best.d); else openLevel("inf", best.n); if (cur) cur.fromGarden = true; });
 }
 function drawGarden() {
   gardenHits.length = 0;
@@ -695,7 +705,7 @@ function handleHash() {
   if (h === "chaos") { startChaos(); return true; }
   const mv = /^\d{1,3}$/.test(q.m || "") ? +q.m : 0;
   if (/^\d{1,4}$/.test(q.l || "")) { openLevel("inf", +q.l); if (mv) { cur.challenge = mv; setTip("🏁 Друг прошёл за " + mv + " ход. Побей!", 6000); } return true; }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(q.d || "")) { openLevel("daily", q.d); if (mv) { cur.challenge = mv; setTip("🏁 Друг прошёл за " + mv + " ход. Побей!", 6000); } return true; }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q.d || "")) { if (openLevel("daily", q.d) !== false && mv) { cur.challenge = mv; setTip("🏁 Друг прошёл за " + mv + " ход. Побей!", 6000); } return true; }
   if (q.e) { const lv = decodeLevel(q.e); if (lv) { openLevel("custom", 0, lv); setTip("🎁 Уровень от друга. Идеал: " + lv.par + " ход.", 6000); return true; } toast("Ссылка на уровень повреждена"); }
   if (/^\d{1,3}$/.test(q.x || "")) toast("⚡ Друг набрал " + q.x + " в «Хаосе». Попробуешь больше?");
   return false;

@@ -87,3 +87,4 @@ input,textarea{font:inherit;color:#fff;background:rgba(255,255,255,.08);border:1
 .lvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}.lvgrid button{padding:12px 0;border-radius:14px;background:var(--glass);border:1px solid var(--line);font-size:15px;font-weight:700}.lvgrid button:disabled{opacity:.35}.lvgrid small{display:block;font-size:10px;font-weight:400}
 #toast>div{white-space:pre-line}#toast>div.click{pointer-events:auto;cursor:pointer}
 .th{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.th button{min-width:0;padding:9px 2px;font-size:12px;line-height:1.25}.scroll{max-height:62vh;max-height:62dvh;overscroll-behavior:contain}
+.big.done{opacity:.72;filter:saturate(.55)}

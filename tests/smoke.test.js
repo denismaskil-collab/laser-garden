@@ -53,9 +53,17 @@ window.LG_CONFIG={API_URL:"http://x"};L.S().nick="";L.openRank();L.S().nick="Д�
 L.openEditor();L.selTool("crys");L.editTap(2,2);L.editTap(2,2);L.selTool("prism");L.editTap(3,3);L.selTool("oneway");L.editTap(4,4);
 out.editorNew=[L.cur().m.g[2][2],L.cur().m.g[3][3],L.cur().m.g[4][4]];
 out.ach2=Object.keys(L.S().achv);
+{const d=new Date(),p=n=>String(n).padStart(2,"0"),t0=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());const S=L.S();
+ if(L.cur())els.hBack.onclick();S.daily[t0]={stars:2,moves:5,par:4};els.hBack.onclick&&els.hBack.onclick();
+ const r1=L.openLevel("daily",t0);out.dailyLock=[r1,L.cur()===null,/\d\d:\d\d:\d\d/.test(els.dailySub.textContent),els.dailySub.textContent.slice(0,6)];
+ const r2=L.openLevel("daily","2020-01-01");out.dailyOld=[r2!==false,L.cur()&&L.cur().kind];els.hBack.onclick();
+ delete S.daily[t0];}
+{const S=L.S();S.chaosBest=2;L.startChaos();for(let i=0;i<3;i++){solve();charge();frame(1)}const live=S.chaosBest;L.cur().over=false;els.hBack.onclick();
+ L.startChaos();for(let i=0;i<5;i++){solve();charge();frame(1)}els.hBack.onclick();out.chaosRec=[live,S.chaosBest,L.cur()===null]}
 {els.hBack.onclick();frame(3);const hits=window.__gardenHits.slice(),hi=hits.find(p=>p.k==="i"&&p.n>=2),hd=hits.find(p=>p.k==="d");const res=[];
- for(const p of [hi,hd]){els.hBack.onclick&&L.cur()&&els.hBack.onclick();frame(2);const live=window.__gardenHits.find(q=>q.k===p.k&&q.n===p.n);L.gardenTap({clientX:live.x/2,clientY:live.y/2});els.toast.firstChild.onclick();const c=L.cur();res.push([p.k,c&&c.kind,c&&(p.k==="d"?c.arg===p.d:c.arg===p.n)]);solve();charge();const fin=[els.wNext.textContent,els.wMenu.hidden,els.wNext.hidden];els.wNext.onclick();res.push([fin,L.cur()===null])}
- out.gardenReplay=res}
+ for(const p of [hi,hd]){els.hBack.onclick&&L.cur()&&els.hBack.onclick();frame(2);if(p.k==="i")L.S().inf.stars[p.n]=2;else L.S().daily[p.d].stars=2;frame(2);const live=window.__gardenHits.find(q=>q.k===p.k&&q.n===p.n);L.gardenTap({clientX:live.x/2,clientY:live.y/2});els.toast.firstChild.onclick();const c=L.cur();res.push([p.k,c&&c.kind,c&&(p.k==="d"?c.arg===p.d:c.arg===p.n)]);solve();charge();const fin=[els.wNext.textContent,els.wMenu.hidden,els.wNext.hidden];els.wNext.onclick();res.push([fin,L.cur()===null])}
+ out.gardenReplay=res;
+ {const S=L.S();S.inf.stars[hi.n]=3;els.hBack.onclick&&L.cur()&&els.hBack.onclick();frame(2);const lv3=window.__gardenHits.find(q=>q.k==="i"&&q.n===hi.n);L.gardenTap({clientX:lv3.x/2,clientY:lv3.y/2});out.threeStar=[els.toast.firstChild.textContent.includes("перепройти"),els.toast.firstChild.textContent.includes("⭐⭐⭐")]}}
 L.openLevel("inf",2);const sh0=LGAudio.tierShift();L.openLevel("inf",30);const sh30=LGAudio.tierShift();L.openLevel("event",1);const shEv=LGAudio.tierShift();L.openLevel("master",12);const shM=LGAudio.tierShift();
 out.tiers=[sh0,sh30,shEv,shM];
 {const S=L.S();S.theme="neon";S.newThemes=[];S.offer=null;S.inf.stars={100:3,101:3,102:3,103:3,104:2};L.openLevel("inf",5);solve();charge();
