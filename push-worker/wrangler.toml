@@ -1,0 +1,16 @@
+name = "laser-garden-push"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+# 06:00 UTC = 09:00 по Москве
+[triggers]
+crons = ["0 6 * * *"]
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "ЗАМЕНИ_НА_ID_ИЗ_wrangler_kv_namespace_create"
+
+[vars]
+VAPID_PUBLIC = "ЗАМЕНИ_НА_PUBLIC_KEY"
+VAPID_SUBJECT = "mailto:you@example.com"
+ALLOW_ORIGIN = "https://USER.github.io"

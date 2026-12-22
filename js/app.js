@@ -6,16 +6,23 @@ const $ = id => document.getElementById(id);
 const cv = $("cv"); let g = cv.getContext("2d");
 const rootEl = document.documentElement, KEY = "laser-garden-v2";
 
-const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, published: 0, solved: 0 });
+const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, published: 0, solved: 0, notify: false });
 let S = DEF();
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} syncState(); };
 LGAudio.enabled = S.sound; LGAudio.music = S.music;
 const pad = n => String(n).padStart(2, "0");
 const ds = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const today = () => ds(new Date());
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return ds(d); };
 const vib = p => { if (S.vib && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
+function syncState() {
+  try {
+    const t = today();
+    if ("caches" in window) caches.open("lg-state").then(c => c.put(new URL("lg-state.json", location.href).href, new Response(JSON.stringify({ done: S.daily[t] ? t : "", streak: (S.streak.last === t || S.streak.last === yesterday()) ? S.streak.count : 0 }), { headers: { "content-type": "application/json" } }))).catch(() => {});
+    if (navigator.setAppBadge) { if (S.notify && !S.daily[t]) navigator.setAppBadge(1).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); }
+  } catch (e) {}
+}
 const theme = () => THEMES.find(t => t.id === S.theme) || THEMES[0];
 const totalStars = () => Object.values(S.inf.stars).reduce((a, b) => a + b, 0);
 const baseUrl = () => location.href.split("#")[0].split("?")[0];
@@ -270,12 +277,63 @@ function openSettings() {
   const ts = totalStars();
   sheet('<h2>Настройки</h2><div class="scroll">' + tg("tS", "Звук", S.sound) + tg("tM", "Музыка", S.music) + tg("tV", "Вибрация", S.vib) + tg("tC", "Режим для дальтоников", S.cb) + tg("tR", "Меньше эффектов", S.rm)
     + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (ts < t.need ? "lock" : "") + '">' + t.name + "<br><small>" + (ts < t.need ? "🔒 " + t.need + "⭐" : "✓") + "</small></button>").join("") + '</div>'
-    + '<div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note">Лазерный сад v3.0</div></div>');
+    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note">Лазерный сад v3.1</div></div>');
   const bind = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; save(); if (after) after(); openSettings(); LGAudio.init(); LGAudio.tick(); }; };
   bind("tS", "sound", () => { LGAudio.enabled = S.sound; }); bind("tM", "music", () => { LGAudio.music = S.music; }); bind("tV", "vib", () => vib(20)); bind("tC", "cb"); bind("tR", "rm");
   document.querySelectorAll("#sheetBody [data-th]").forEach(b => { b.onclick = () => { const t = THEMES.find(x => x.id === b.dataset.th); if (ts < t.need) { toast("Нужно " + t.need + "⭐"); return; } S.theme = t.id; save(); if (!cur) setHue(t.base); openSettings(); }; });
+  $("tN").onclick = async () => { if (S.notify) await disableNotify(); else await enableNotify(); openSettings(); };
+  $("tU").onclick = checkUpdate;
   $("tX").onclick = () => { if (confirm("Стереть весь прогресс?")) { const k = { sound: S.sound, music: S.music, vib: S.vib }; S = Object.assign(DEF(), k); save(); refreshMenu(); $("sheet").hidden = true; } };
 }
+/* ---------- notifications & updates ---------- */
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = () => navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+const cfgPush = () => { const c = window.LG_CONFIG || {}; return !!(c.PUSH_URL && c.VAPID_PUBLIC); };
+function u8(b64) { const p = "=".repeat((4 - b64.length % 4) % 4), r = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+async function enableNotify() {
+  if (isIOS && !standalone()) { sheet('<h2>Сначала на экран «Домой»</h2><div class="scroll"><p>На iPhone уведомления работают только в приложении с домашнего экрана (iOS 16.4+).</p><p>1. Открой игру в Safari.<br>2. Нажми «Поделиться» ⬆️.<br>3. «На экран “Домой”».<br>4. Запусти игру с новой иконки и включи уведомления в настройках.</p></div>'); return; }
+  if (!("Notification" in window)) { toast("Этот браузер не поддерживает уведомления"); return; }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") { toast("Уведомления запрещены. Разреши их в настройках устройства"); return; }
+  S.notify = true; save();
+  if (cfgPush() && "PushManager" in window) {
+    try {
+      const reg = await navigator.serviceWorker.ready, cfg = window.LG_CONFIG;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(cfg.VAPID_PUBLIC) });
+      const r = await fetch(cfg.PUSH_URL.replace(/\/$/, "") + "/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub) });
+      if (!r.ok) throw new Error("subscribe failed");
+      toast("🔔 Уведомления включены: напишем в 09:00");
+    } catch (e) { toast("Не удалось подписаться. Напоминания останутся внутри приложения"); }
+  } else toast("🔔 Напоминания включены");
+}
+async function disableNotify() {
+  S.notify = false; save();
+  try {
+    if (cfgPush() && navigator.serviceWorker) { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { fetch(window.LG_CONFIG.PUSH_URL.replace(/\/$/, "") + "/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe(); } }
+  } catch (e) {}
+  toast("Уведомления выключены");
+}
+let swReg = null, reloading = false;
+function offerUpdate(worker) { $("upd").hidden = false; $("updBtn").onclick = () => { $("updBtn").textContent = "…"; worker.postMessage({ type: "SKIP_WAITING" }); }; }
+async function checkUpdate() {
+  if (!swReg) { toast("Обновления работают после установки по https"); return; }
+  toast("Проверяю обновления…");
+  try { await swReg.update(); } catch (e) {}
+  if (swReg.waiting) offerUpdate(swReg.waiting); else toast("У тебя последняя версия ✓");
+}
+function registerSW() {
+  if (!("serviceWorker" in navigator) || !/^https?:/.test(location.protocol)) return;
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    swReg = reg; if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
+    reg.addEventListener("updatefound", () => { const nw = reg.installing; if (nw) nw.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) offerUpdate(nw); }); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 3600000);
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloading) return; reloading = true; location.reload(); });
+  navigator.serviceWorker.addEventListener("message", e => { const t = e.data && e.data.type; if (t === "open-daily") openLevel("daily", today()); else if (t === "open-chaos") startChaos(); });
+}
+
 function openHow() {
   sheet('<h2>Как играть</h2><div class="scroll"><p>Из эмиттера бьёт лазер. Тапай по белым зеркалам 🪞, чтобы повернуть их, и направь свет во все кристаллы 💎.</p><p>Серые зеркала неподвижны. Стеклянный куб 🔷 делит луч. Стены ⬛ поглощают свет.</p><p>Лучи бывают цветными: красный, зелёный и синий смешиваются. Кристалл зажигается только своим цветом. Фильтр 🔶 пропускает лишь свой цвет, а порталы 🌀 телепортируют луч к паре.</p><p>Звёзды: 3 за идеальное число ходов, 2 за идеал +2. Подсказка 💡 ограничивает результат двумя звёздами.</p><p>⚡ Хаос: 90 секунд, каждый уровень даёт +8 секунд. 🛠 Редактор: собери свой уровень и отправь ссылку.</p></div>');
 }
@@ -426,6 +484,8 @@ function handleHash() {
   const h = location.hash.slice(1); if (!h) return false;
   const q = {}; h.split("&").forEach(kv => { const i = kv.indexOf("="); if (i > 0) q[kv.slice(0, i)] = kv.slice(i + 1); });
   try { history.replaceState(null, "", baseUrl()); } catch (e) {}
+  if (h === "daily") { openLevel("daily", today()); return true; }
+  if (h === "chaos") { startChaos(); return true; }
   const mv = /^\d{1,3}$/.test(q.m || "") ? +q.m : 0;
   if (/^\d{1,4}$/.test(q.l || "")) { openLevel("inf", +q.l); if (mv) { cur.challenge = mv; setTip("🏁 Друг прошёл за " + mv + " ход. Побей!", 6000); } return true; }
   if (/^\d{4}-\d{2}-\d{2}$/.test(q.d || "")) { openLevel("daily", q.d); if (mv) { cur.challenge = mv; setTip("🏁 Друг прошёл за " + mv + " ход. Побей!", 6000); } return true; }
@@ -433,7 +493,8 @@ function handleHash() {
   if (/^\d{1,3}$/.test(q.x || "")) toast("⚡ Друг набрал " + q.x + " в «Хаосе». Попробуешь больше?");
   return false;
 }
-layout(); show("menu"); handleHash(); requestAnimationFrame(loop);
-if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
+layout(); show("menu"); syncState();
+if (!handleHash() && S.notify && !S.daily[today()]) setTimeout(() => setTip("🌱 Ежедневный сад ждёт тебя", 6000), 500);
+requestAnimationFrame(loop); registerSW();
 window.__LG = { openLevel, openEditor, startChaos, flip, doHint, editTap, selTool, publish, renderCard, handleHash, S: () => S, cur: () => cur, chaos: () => chaos, endChaos };
 })();

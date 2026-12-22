@@ -6,7 +6,7 @@ const el=id=>els[id]||(els[id]=mk(id));
 global.window=global;global.document={getElementById:el,documentElement:{style:{setProperty(){}}},createElement:()=>mk("x"),querySelectorAll:()=>[]};
 global.innerWidth=400;global.innerHeight=800;global.devicePixelRatio=2;
 const store={};global.localStorage={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v}};
-global.addEventListener=()=>{};global.navigator={};global.location={protocol:"file:",href:"file:///x/index.html",hash:""};global.history={replaceState(){}};
+global.addEventListener=()=>{};global.navigator={userAgent:"x",maxTouchPoints:0,platform:"x"};global.location={protocol:"file:",href:"file:///x/index.html",hash:""};global.history={replaceState(){}};
 let q=[];global.requestAnimationFrame=f=>{q.push(f)};global.setInterval=()=>0;global.setTimeout=(f)=>{f();return 0};global.clearTimeout=()=>{};
 global.confirm=()=>true;global.performance={now:()=>0};
 for(const f of ["engine","audio","meta","app"])eval.call(null,fs.readFileSync(path.join(__dirname,"..","js",f+".js"),"utf8"));
@@ -24,5 +24,5 @@ out.edLit=L.cur().lit.size;L.publish();out.pub=[L.S().published,String(els.pLink
 const url=els.pLink.textContent;location.hash="#"+url.split("#")[1];out.deep=L.handleHash();out.custom=[L.cur().kind,L.cur().lv.par];solve();out.customWin=L.cur().over;
 const card=L.renderCard();out.card=!!card;
 L.openLevel("inf",2);location.hash="#l=5&m=9";L.handleHash();out.chal=L.cur().challenge;
-out.ach=Object.keys(L.S().achv);
+out.ach=Object.keys(L.S().achv);location.hash="#daily";L.handleHash();out.dailyHash=L.cur().kind;location.hash="#chaos";L.handleHash();out.chaosHash=L.cur().kind;
 frame(3);console.log(JSON.stringify(out));

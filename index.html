@@ -7,7 +7,12 @@
 <meta name="description" content="Лазерный сад — световая головоломка с зеркалами, бесконечными уровнями и ежедневным садом.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Лазерный сад">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Лазерный сад</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -33,6 +38,7 @@
   </div>
 </div>
 
+<div id="upd" hidden><span>Доступна новая версия</span><button id="updBtn">Обновить</button></div>
 <div id="tip" hidden></div>
 <div id="toast" hidden></div>
 <div id="editBar" hidden>
@@ -63,6 +69,7 @@
   <div class="card"><div id="sheetBody"></div><div class="btns"><button class="btn" id="sheetClose">Закрыть</button></div></div>
 </div>
 
+<script src="js/config.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/meta.js"></script>
