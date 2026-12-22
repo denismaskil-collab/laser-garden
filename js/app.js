@@ -31,11 +31,22 @@ let W, H, D, cs, ox, oy, T = 0, cur = null, hue = 190, flash = 0, chaos = null, 
 const parts = [], rings = [], flies = [];
 for (let i = 0; i < 60; i++) flies.push({ x: Math.random(), y: Math.random(), v: 0.008 + Math.random() * 0.03, p: Math.random() * 6.28, s: 0.8 + Math.random() * 2 });
 
+let sabProbe = null;
+function safeBottom() {
+  try { if (!sabProbe) { sabProbe = document.createElement("div"); sabProbe.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)"; document.body.appendChild(sabProbe); } return parseFloat(getComputedStyle(sabProbe).paddingBottom) || 0; } catch (e) { return 0; }
+}
+function viewH() {
+  let vh = innerHeight;
+  if (isIOS && standalone() && typeof screen !== "undefined" && innerHeight > innerWidth) { const sh = Math.max(screen.width, screen.height); if (sh > vh && sh - vh < 120) vh = sh; }
+  return vh;
+}
 function layout() {
   D = Math.min(devicePixelRatio || 1, 2.5);
-  W = cv.width = Math.round(innerWidth * D); H = cv.height = Math.round(innerHeight * D);
-  const top = ($("hud").hidden ? 0 : $("hud").offsetHeight * D) + 10 * D;
-  const bot = ($("editBar").hidden ? 24 : $("editBar").offsetHeight + 12) * D;
+  const vw = innerWidth, vh = viewH();
+  cv.style.width = vw + "px"; cv.style.height = vh + "px";
+  W = cv.width = Math.round(vw * D); H = cv.height = Math.round(vh * D);
+  const top = ($("hud").hidden ? 0 : $("hud").offsetHeight * D) + 10 * D, sab = safeBottom() * D;
+  const bot = ($("editBar").hidden ? 24 * D + sab : $("editBar").offsetHeight * D + 12 * D);
   cs = Math.min(W / (C + 0.5), (H - top - bot) / (R + 0.2));
   ox = (W - cs * C) / 2; oy = top + ((H - top - bot) - cs * R) / 2;
   vig = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.78);
@@ -43,6 +54,8 @@ function layout() {
   bloomC = bloomC || document.createElement("canvas"); bloomC.width = Math.max(8, W >> 3); bloomC.height = Math.max(8, H >> 3); bloomG = bloomC.getContext("2d");
 }
 addEventListener("resize", layout);
+addEventListener("orientationchange", () => { setTimeout(layout, 120); setTimeout(layout, 500); });
+if (window.visualViewport) visualViewport.addEventListener("resize", layout);
 function setHue(h) { hue = h; rootEl.style.setProperty("--h", h); }
 function cellXY(x, y) { return [ox + (x + 0.5) * cs, oy + (y + 0.5) * cs]; }
 
@@ -277,7 +290,7 @@ function openSettings() {
   const ts = totalStars();
   sheet('<h2>Настройки</h2><div class="scroll">' + tg("tS", "Звук", S.sound) + tg("tM", "Музыка", S.music) + tg("tV", "Вибрация", S.vib) + tg("tC", "Режим для дальтоников", S.cb) + tg("tR", "Меньше эффектов", S.rm)
     + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (ts < t.need ? "lock" : "") + '">' + t.name + "<br><small>" + (ts < t.need ? "🔒 " + t.need + "⭐" : "✓") + "</small></button>").join("") + '</div>'
-    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note">Лазерный сад v3.1</div></div>');
+    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note">Лазерный сад v3.1.1</div></div>');
   const bind = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; save(); if (after) after(); openSettings(); LGAudio.init(); LGAudio.tick(); }; };
   bind("tS", "sound", () => { LGAudio.enabled = S.sound; }); bind("tM", "music", () => { LGAudio.music = S.music; }); bind("tV", "vib", () => vib(20)); bind("tC", "cb"); bind("tR", "rm");
   document.querySelectorAll("#sheetBody [data-th]").forEach(b => { b.onclick = () => { const t = THEMES.find(x => x.id === b.dataset.th); if (ts < t.need) { toast("Нужно " + t.need + "⭐"); return; } S.theme = t.id; save(); if (!cur) setHue(t.base); openSettings(); }; });
