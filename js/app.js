@@ -176,9 +176,9 @@ function shareLink() {
   return b + (chaos ? "#x=" + chaos.score : "");
 }
 function shareText() {
-  if (cur.kind === "chaos") return "⚡ Лазерный сад · Хаос\nРешено уровней за время: " + chaos.score + " (рекорд " + S.chaosBest + ")\n" + shareLink();
+  if (cur.kind === "chaos") return "⚡ Laser Garden · Хаос\nРешено уровней за время: " + chaos.score + " (рекорд " + S.chaosBest + ")\n" + shareLink();
   const star = "⭐".repeat(cur.stars), vis = trace(cur.m).vis;
-  const head = cur.kind === "inf" ? "🔦 Лазерный сад · уровень " + (cur.arg + 1) : cur.kind === "daily" ? "🔦 Лазерный сад · ежедневный " + cur.arg.split("-").reverse().join(".") : "🔦 Лазерный сад · уровень друга";
+  const head = cur.kind === "inf" ? "🔦 Laser Garden · уровень " + (cur.arg + 1) : cur.kind === "daily" ? "🔦 Laser Garden · ежедневный " + cur.arg.split("-").reverse().join(".") : "🔦 Laser Garden · уровень друга";
   return head + "\n" + star + " · " + cur.moves + " ход. (идеал " + cur.lv.par + ")" + (cur.kind === "daily" ? " · серия " + S.streak.count + "🔥" : "") + "\n\n" + emojiArt(cur.m, vis) + "\n\nПобей мой результат: " + shareLink();
 }
 async function share() {
@@ -193,7 +193,7 @@ function renderCard() {
   const bg = g.createRadialGradient(cw / 2, chh * 0.42, 0, cw / 2, chh * 0.42, chh * 0.9); bg.addColorStop(0, "hsl(" + hue + ",55%,14%)"); bg.addColorStop(1, theme().bg); g.fillStyle = bg; g.fillRect(0, 0, cw, chh);
   g.globalCompositeOperation = "lighter"; const r = rng(7);
   for (let i = 0; i < 90; i++) { g.fillStyle = "hsla(" + (hue + 20) + ",90%,70%," + (0.1 + r() * 0.3) + ")"; g.beginPath(); g.arc(r() * cw, r() * chh, 1 + r() * 3, 0, 6.28); g.fill(); }
-  g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 84px system-ui,sans-serif"; g.fillText("Лазерный сад", cw / 2, 130);
+  g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 84px system-ui,sans-serif"; g.fillText("Laser Garden", cw / 2, 130);
   g.font = "38px system-ui,sans-serif"; g.fillStyle = "#b9a7d1"; g.fillText(cur.kind === "daily" ? "Ежедневный · " + cur.sub : cur.kind === "inf" ? "Уровень " + (cur.arg + 1) + " · " + cur.sub : cur.kind === "chaos" ? "Режим «Хаос»" : "Уровень друга", cw / 2, 195);
   cs = Math.min(cw * 0.9 / C, chh * 0.56 / R); ox = (cw - cs * C) / 2; oy = 250; drawBoard(0);
   const yy = oy + cs * R + 100; g.fillStyle = "#fff"; g.font = "bold 92px system-ui,sans-serif";
@@ -271,7 +271,7 @@ function publish() {
   sheet('<h2>Уровень готов 🎉</h2><p>Идеал: ' + lv.par + ' ход.. Отправь ссылку друзьям.</p><div class="link" id="pLink"></div><div class="btns"><button class="btn pri" id="pPlay">Сыграть самому</button><button class="btn" id="pShare">Поделиться ссылкой</button></div><div class="note" id="pNote"></div>');
   $("pLink").textContent = url;
   $("pPlay").onclick = () => { $("sheet").hidden = true; openLevel("custom", 0, lv); };
-  $("pShare").onclick = async () => { try { if (navigator.share) { await navigator.share({ text: "Мой уровень в Лазерном саду", url }); return; } } catch (e) { if (e && e.name === "AbortError") return; } try { await navigator.clipboard.writeText(url); $("pNote").textContent = "Ссылка скопирована"; } catch (e) { $("pNote").textContent = "Скопируй ссылку вручную"; } };
+  $("pShare").onclick = async () => { try { if (navigator.share) { await navigator.share({ text: "Мой уровень в Laser Garden", url }); return; } } catch (e) { if (e && e.name === "AbortError") return; } try { await navigator.clipboard.writeText(url); $("pNote").textContent = "Ссылка скопирована"; } catch (e) { $("pNote").textContent = "Скопируй ссылку вручную"; } };
 }
 
 /* ---------- menu & sheets ---------- */
@@ -290,7 +290,7 @@ function openSettings() {
   const ts = totalStars();
   sheet('<h2>Настройки</h2><div class="scroll">' + tg("tS", "Звук", S.sound) + tg("tM", "Музыка", S.music) + tg("tV", "Вибрация", S.vib) + tg("tC", "Режим для дальтоников", S.cb) + tg("tR", "Меньше эффектов", S.rm)
     + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (ts < t.need ? "lock" : "") + '">' + t.name + "<br><small>" + (ts < t.need ? "🔒 " + t.need + "⭐" : "✓") + "</small></button>").join("") + '</div>'
-    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note">Лазерный сад v3.1.2</div></div>');
+    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note">Laser Garden v3.2.0</div></div>');
   const bind = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; save(); if (after) after(); openSettings(); LGAudio.init(); LGAudio.tick(); }; };
   bind("tS", "sound", () => { LGAudio.enabled = S.sound; }); bind("tM", "music", () => { LGAudio.music = S.music; }); bind("tV", "vib", () => vib(20)); bind("tC", "cb"); bind("tR", "rm");
   document.querySelectorAll("#sheetBody [data-th]").forEach(b => { b.onclick = () => { const t = THEMES.find(x => x.id === b.dataset.th); if (ts < t.need) { toast("Нужно " + t.need + "⭐"); return; } S.theme = t.id; save(); if (!cur) setHue(t.base); openSettings(); }; });
@@ -509,5 +509,6 @@ function handleHash() {
 layout(); show("menu"); syncState();
 if (!handleHash() && S.notify && !S.daily[today()]) setTimeout(() => setTip("🌱 Ежедневный сад ждёт тебя", 6000), 500);
 requestAnimationFrame(loop); registerSW();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.sound && LGAudio.state !== "none" && LGAudio.state !== "running") setTimeout(() => { if (LGAudio.state !== "running") toast("🔇 Тапни по экрану, чтобы вернуть звук"); }, 700); });
 window.__LG = { openLevel, openEditor, startChaos, flip, doHint, editTap, selTool, publish, renderCard, handleHash, S: () => S, cur: () => cur, chaos: () => chaos, endChaos };
 })();

@@ -3,7 +3,7 @@ const mkctx=()=>new Proxy({},{get:(t,k)=>k==="createRadialGradient"?()=>({addCol
 const els={};
 function mk(id){const o={id,hidden:false,style:{},dataset:{},children:[0,1,2].map(()=>({classList:{add(){},remove(){}},offsetWidth:0})),firstChild:{textContent:""},offsetHeight:60,textContent:"",innerHTML:"",disabled:false,classList:{toggle(){},add(){},remove(){}},addEventListener(){},getContext:()=>mkctx(),toBlob(cb){cb(null)},width:1,height:1};return o}
 const el=id=>els[id]||(els[id]=mk(id));
-global.window=global;global.document={getElementById:el,documentElement:{style:{setProperty(){}}},body:{appendChild(){}},createElement:()=>mk("x"),querySelectorAll:()=>[]};
+global.window=global;global.document={addEventListener(){},hidden:false,getElementById:el,documentElement:{style:{setProperty(){}}},body:{appendChild(){}},createElement:()=>mk("x"),querySelectorAll:()=>[]};
 global.innerWidth=400;global.innerHeight=800;global.devicePixelRatio=2;
 const store={};global.localStorage={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v}};
 global.addEventListener=()=>{};global.navigator={userAgent:"x",maxTouchPoints:0,platform:"x"};global.location={protocol:"file:",href:"file:///x/index.html",hash:""};global.history={replaceState(){}};

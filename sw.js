@@ -1,7 +1,7 @@
 const BUILD = "__BUILD__";
 const CACHE = "laser-garden-" + BUILD;
 const STATE = "lg-state";
-const FILES = ["./", "index.html", "css/style.css", "js/config.js", "js/engine.js", "js/audio.js", "js/meta.js", "js/app.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const FILES = ["./", "index.html", "css/style.css", "js/config.js", "js/engine.js", "js/audio.js", "js/meta.js", "js/app.js", "manifest.webmanifest", "icons/favicon-32.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: "reload" })).catch(() => {})))));
