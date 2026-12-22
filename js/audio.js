@@ -19,7 +19,23 @@ const THEMES = {
   space: { bpm: 66, swing: 0, lp: 1500, fb: 0.5, wet: 0.6,
     chords: [[7, [0, 7, 10, 14]], [8, [0, 7, 11]], [3, [0, 7, 10]], [5, [0, 7, 14]]],
     scale: [4, 7, 9, 11, 14, 16, 19, 21, 23, 26],
-    pad: { type: "sine", att: 1.8, vol: 0.22 }, bass: { type: "sine", vol: 0.3 }, arp: { pos: [0, 5], type: "sine", oct: 24, len: 3.5, att: 0.01, vol: 0.1 }, lead: { th: 0.75, type: "sine", vol: 0.1 } }
+    pad: { type: "sine", att: 1.8, vol: 0.22 }, bass: { type: "sine", vol: 0.3 }, arp: { pos: [0, 5], type: "sine", oct: 24, len: 3.5, att: 0.01, vol: 0.1 }, lead: { th: 0.75, type: "sine", vol: 0.1 } },
+  winter: { bpm: 72, swing: 0, lp: 3200, fb: 0.5, wet: 0.55,
+    chords: [[3, [0, 4, 7, 11]], [0, [0, 3, 7, 10]], [8, [0, 4, 7, 11]], [10, [0, 5, 7, 10]]],
+    scale: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21],
+    pad: { type: "sine", att: 1.5, vol: 0.17 }, bass: { type: "sine", vol: 0.28 }, arp: { pos: [0, 3, 5], type: "sine", oct: 24, len: 2.6, att: 0.004, vol: 0.12 }, lead: { th: 0.5, type: "sine", vol: 0.11 } },
+  spring: { bpm: 108, swing: 0.12, lp: 2800, fb: 0.32, wet: 0.38,
+    chords: [[10, [0, 4, 7, 11]], [7, [0, 3, 7, 10]], [3, [0, 4, 7, 11]], [5, [0, 4, 7]]],
+    scale: [7, 9, 11, 14, 16, 19, 21, 23, 26, 28],
+    pad: { type: "triangle", att: 0.5, vol: 0.12 }, bass: { type: "sine", vol: 0.36 }, arp: { pos: [0, 2, 3, 4, 6], type: "triangle", oct: 12, len: 1.4, att: 0.01, vol: 0.12 }, lead: { th: 0.35, type: "sine", vol: 0.11 } },
+  summer: { bpm: 112, swing: 0.2, lp: 2600, fb: 0.3, wet: 0.36,
+    chords: [[0, [0, 4, 7, 11]], [5, [0, 4, 7, 9]], [9, [0, 3, 7, 10]], [7, [0, 4, 7]]],
+    scale: [9, 11, 13, 16, 18, 21, 23, 25, 28, 30],
+    pad: { type: "triangle", att: 0.4, vol: 0.12 }, bass: { type: "sine", vol: 0.4 }, arp: { pos: [0, 2, 3, 5, 6, 7], type: "triangle", oct: 12, len: 1.2, att: 0.008, vol: 0.12 }, lead: { th: 0.3, type: "sine", vol: 0.11 } },
+  autumn: { bpm: 78, swing: 0.15, lp: 2000, fb: 0.4, wet: 0.45,
+    chords: [[5, [0, 3, 7, 10]], [1, [0, 4, 7, 11]], [10, [0, 3, 7, 10]], [0, [0, 4, 7, 10]]],
+    scale: [2, 5, 7, 9, 12, 14, 17, 19, 21, 24],
+    pad: { type: "sine", att: 0.9, vol: 0.18 }, bass: { type: "sine", vol: 0.36 }, arp: { pos: [0, 2, 4, 6], type: "triangle", oct: 12, len: 2.0, att: 0.014, vol: 0.12 }, lead: { th: 0.45, type: "sine", vol: 0.11 } }
 };
 const cfg = () => THEMES[themeId] || THEMES.neon;
 const hz = s => 220 * Math.pow(2, s / 12);

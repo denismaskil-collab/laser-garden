@@ -1,25 +1,44 @@
 const BUILD = "__BUILD__";
+const DEV = BUILD.indexOf("__") === 0;            // локально без подстановки хеша кэш отключён
 const CACHE = "laser-garden-" + BUILD;
 const STATE = "lg-state";
-const FILES = ["./", "index.html", "css/style.css", "js/config.js", "js/engine.js", "js/audio.js", "js/meta.js", "js/app.js", "manifest.webmanifest", "icons/favicon-32.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const CORE = ["./", "index.html", "css/style.css", "js/config.js", "js/engine.js", "js/audio.js", "js/meta.js", "js/app.js", "manifest.webmanifest"];
+const EXTRA = ["icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 
+// Установка: все основные файлы обязаны попасть в кэш. Если хоть один не скачался, установка падает и повторится позже,
+// а не оставляет «частично закэшированное» приложение, которое не запустится без сети.
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: "reload" })).catch(() => {})))));
+  if (DEV) return;
+  e.waitUntil(caches.open(CACHE).then(async c => {
+    await c.addAll(CORE.map(f => new Request(f, { cache: "reload" })));
+    await Promise.all(EXTRA.map(f => c.add(new Request(f, { cache: "reload" })).catch(() => {})));
+  }));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("laser-garden-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("message", e => { if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting(); });
 
+// Приложение целиком берётся из кэша своей версии (cache-first): запуск мгновенный и работает без сети.
+// Новая версия приезжает как новый service worker (хеш сборки меняется при каждом деплое) и включается кнопкой «Обновить» или при следующем запуске.
 self.addEventListener("fetch", e => {
   const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(req, { cache: "no-cache" }).then(res => {
-      if (res && res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(req, cp)); }
+  if (DEV || req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    if (req.mode === "navigate") {
+      const page = (await cache.match("index.html")) || (await cache.match("./"));
+      if (page) return page;
+      try { return await fetch(req); } catch (err) { return new Response("Нет сети. Открой игру один раз с интернетом.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+    }
+    const hit = await cache.match(req, { ignoreSearch: true });
+    if (hit) return hit;
+    try {
+      const res = await fetch(req);
+      if (res && res.ok) cache.put(req, res.clone());
       return res;
-    }).catch(() => caches.match(req).then(r => r || caches.match("index.html")))
-  );
+    } catch (err) { return Response.error(); }
+  })());
 });
 
 function today() { const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }

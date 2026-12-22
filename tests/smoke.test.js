@@ -1,5 +1,5 @@
 const fs=require("fs"),path=require("path");
-const mkctx=()=>new Proxy({},{get:(t,k)=>k==="createRadialGradient"?()=>({addColorStop(){}}):(()=>{}),set:()=>true});
+const mkctx=()=>new Proxy({},{get:(t,k)=>(k==="createRadialGradient"||k==="createLinearGradient")?()=>({addColorStop(){}}):(()=>{}),set:()=>true});
 const els={};
 function mk(id){const o={id,hidden:false,style:{},dataset:{},children:[0,1,2].map(()=>({classList:{add(){},remove(){}},offsetWidth:0})),firstChild:{textContent:""},offsetHeight:60,textContent:"",innerHTML:"",disabled:false,classList:{toggle(){},add(){},remove(){}},addEventListener(){},getContext:()=>mkctx(),toBlob(cb){cb(null)},width:1,height:1};return o}
 const el=id=>els[id]||(els[id]=mk(id));
@@ -13,16 +13,44 @@ for(const f of ["engine","audio","meta","app"])eval.call(null,fs.readFileSync(pa
 const L=__LG,out={};
 const frame=(n=3)=>{for(let i=0;i<n;i++){const f=q.shift();if(f)f(16*(i+1))}};
 frame();
+function charge(){for(let i=0;i<12&&!L.cur().over;i++)L.updateCharge(0.3)}
 function solve(){const c=L.cur();for(let y=0;y<9;y++)for(let x=0;x<7;x++){const ch=c.m.g[y][x];if((ch==="/"||ch==="\\")&&c.lv.sol[y][x]!==ch)L.flip(x,y,false)}}
+L.openLevel("inf",0);const c0=L.cur();const tut0=[c0.tutorial,c0.lit.size,c0.lv.par,c0.total];
+const first=[];for(let y=0;y<9;y++)for(let x=0;x<7;x++){if(c0.m.g[y][x]==="\\")first.push([x,y])}
+L.flip(first[1][0],first[1][1],false);const afterOne=[c0.lit.size,c0.over];L.flip(first[0][0],first[0][1],false);
+out.tutorial=[tut0,afterOne,c0.over,c0.stars,L.S().tut];
+L.openLevel("inf",1);const c1=L.cur();const mir=[];for(let y=0;y<9;y++)for(let x=0;x<7;x++){if(c1.m.g[y][x]==="\\")mir.push([x,y])}
+const t1=[c1.tutorial,c1.lit.size,c1.lv.par];L.flip(mir[1][0],mir[1][1],false);const t1a=[c1.lit.size,c1.over];L.flip(mir[0][0],mir[0][1],false);
+out.tutorial2=[t1,t1a,c1.over,c1.stars,L.S().tut2,L.S().seen.color];
 const res=[];
-for(const n of [0,3,9,15,30]){L.openLevel("inf",n);frame(2);solve();frame(2);res.push([n,L.cur().over,L.cur().stars])}
+for(const n of [0,3,9,15,22,30]){L.openLevel("inf",n);frame(2);solve();charge();frame(2);res.push([n,L.cur().over,L.cur().stars])}
 out.inf=res;
-L.openLevel("daily","2027-01-05");L.doHint();solve();out.daily=[L.cur().over,L.cur().stars,L.S().streak.count];
-L.startChaos();for(let i=0;i<3;i++){solve();frame(1)}out.chaos=[L.chaos().score,L.cur().kind];L.endChaos();out.chaosEnd=[L.chaos().done,L.S().chaosBest];
+L.openLevel("daily","2027-01-05");L.doHint();solve();charge();out.daily=[L.cur().over,L.cur().stars,L.S().streak.count];
+L.startChaos();for(let i=0;i<3;i++){solve();charge();frame(1)}out.chaos=[L.chaos().score,L.cur().kind];L.endChaos();out.chaosEnd=[L.chaos().done,L.S().chaosBest];
 L.openEditor();L.selTool("emit");L.editTap(0,3);L.selTool("mir");L.editTap(3,3);L.selTool("crys");L.editTap(3,1);frame(2);
 out.edLit=L.cur().lit.size;L.publish();out.pub=[L.S().published,String(els.pLink&&els.pLink.textContent).length>20];
 const url=els.pLink.textContent;location.hash="#"+url.split("#")[1];out.deep=L.handleHash();out.custom=[L.cur().kind,L.cur().lv.par];solve();out.customWin=L.cur().over;
 const card=L.renderCard();out.card=!!card;
 L.openLevel("inf",2);location.hash="#l=5&m=9";L.handleHash();out.chal=L.cur().challenge;
-out.ach=Object.keys(L.S().achv);location.hash="#daily";L.handleHash();out.dailyHash=L.cur().kind;location.hash="#chaos";L.handleHash();out.chaosHash=L.cur().kind;
+out.ach=Object.keys(L.S().achv);
+// timed crystals present & need charge
+L.openLevel("inf",15);const hasT=/T/.test(L.cur().lv.rows.join(""));solve();const beforeCharge=L.cur().over;charge();out.timed=[hasT,beforeCharge,L.cur().over];
+// master
+L.openLevel("master",0);solve();out.master=[L.cur().over,L.S().master.level];
+let failed=false;for(let k=1;k<8&&!failed;k++){L.openLevel("master",k);const c=L.cur();let pick=null;for(let y=0;y<9&&!pick;y++)for(let x=0;x<7;x++){const ch=c.m.g[y][x];if((ch==="/"||ch==="\\")&&c.lv.sol[y][x]===ch){pick=[x,y];break}}
+ if(!pick)continue;for(let i=0;i<c.budget&&!c.over;i++)L.flip(pick[0],pick[1],false);if(c.failed)failed=true}
+out.masterFail=failed;
+// event
+for(let i=0;i<5;i++){L.openLevel("event",i);solve();charge()}
+out.event=[Object.keys(L.S().unlock),L.S().event[Object.keys(L.S().event)[0]].every(v=>v>0)];
+// streak freeze
+(function(){const d=new Date(),p=n=>String(n).padStart(2,"0"),f=x=>x.getFullYear()+"-"+p(x.getMonth()+1)+"-"+p(x.getDate());const t0=f(d);const d2=new Date(d);d2.setDate(d2.getDate()-2);const S=L.S();delete S.daily[t0];S.streak={count:5,last:f(d2),best:5};S.freezes=1;
+ L.openLevel("daily",t0);solve();charge();out.freeze=[S.freezes,S.streak.count,S.freezeUsed]})();
+// garden / rank / editor T
+L.gardenTap({clientX:100,clientY:700});
+global.fetch=async()=>({ok:true,json:async()=>({top:[{rank:1,nick:"<b>x</b>",moves:5,stars:3}],total:1,me:null,friends:[]})});
+window.LG_CONFIG={API_URL:"http://x"};L.S().nick="";L.openRank();L.S().nick="Ден";L.openRank();
+L.openEditor();L.selTool("crys");L.editTap(2,2);L.editTap(2,2);L.selTool("prism");L.editTap(3,3);L.selTool("oneway");L.editTap(4,4);
+out.editorNew=[L.cur().m.g[2][2],L.cur().m.g[3][3],L.cur().m.g[4][4]];
+out.ach2=Object.keys(L.S().achv);location.hash="#daily";L.handleHash();out.dailyHash=L.cur().kind;location.hash="#chaos";L.handleHash();out.chaosHash=L.cur().kind;
 frame(3);console.log(JSON.stringify(out));
