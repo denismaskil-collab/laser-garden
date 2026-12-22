@@ -1,12 +1,12 @@
 (function () {
 "use strict";
-const { C, R, BS, DV, tutorialLevel, trace, generate, levelParams, chaosParams, masterParams, eventParams, seasonOf, weekKey, SEASONS, EVENT_LEVELS, tierName, dailyInfo, emojiArt, hashStr, rng, modelOf, encodeLevel, decodeLevel, scramble, countCrystals, isRot } = LG;
+const { C, R, BS, DV, tutorialLevel, trace, generate, levelParams, chaosParams, masterParams, eventParams, seasonOf, weekKey, SEASONS, MONTH_NAMES, CHAPTER_START, EVENT_TOTAL, monthKey, daysInMonth, chapterOf, chapterLevels, eventGoal, eventName, tierName, dailyInfo, emojiArt, hashStr, rng, modelOf, encodeLevel, decodeLevel, scramble, countCrystals, isRot } = LG;
 const { THEMES, ACHIEVEMENTS, TIPS, CBL, MASK_HUE } = LGMeta;
 const $ = id => document.getElementById(id);
 const cv = $("cv"); let g = cv.getContext("2d");
 const rootEl = document.documentElement, KEY = "laser-garden-v2";
 
-const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, published: 0, solved: 0, notify: false, tut2: false, freezes: 0, freezeUsed: 0, unlock: {}, event: {}, master: { level: 0, best: 0 }, nick: "", pid: "", friends: [], rmUser: false, lowres: false, perfChecked: false, newThemes: [], offer: null });
+const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, published: 0, solved: 0, notify: false, tut2: false, freezes: 0, freezeUsed: 0, unlock: {}, event: {}, master: { level: 0, best: 0 }, nick: "", pid: "", friends: [], rmUser: false, lowres: false, perfChecked: false, newThemes: [], offer: null, eventRew: {}, badges: {} });
 let S = DEF();
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 if (!S.pid) { const al = "abcdefghjkmnpqrstuvwxyz23456789"; S.pid = Array.from({ length: 8 }, () => al[Math.floor(Math.random() * al.length)]).join(""); }
@@ -14,7 +14,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 LGAudio.enabled = S.sound; LGAudio.music = S.music; LGAudio.setTheme(S.theme);
 const pad = n => String(n).padStart(2, "0");
 const ds = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-const today = () => ds(new Date());
+let nowOv = null; const nowD = () => nowOv || new Date();
+const today = () => ds(nowD());
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return ds(d); };
 const dayNum = s => { const [y, m, d] = s.split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
 const dayDiff = (a, b) => dayNum(b) - dayNum(a);
@@ -98,7 +99,7 @@ function musicFor(kind, arg) {
   else if (kind === "daily") tier = dailyInfo(arg).diff;
   else if (kind === "chaos") boost = 1.2;
   else if (kind === "master") { tier = Math.floor(arg / 6); boost = 0.92; tense = true; }
-  else if (kind === "event") { th = seasonOf(today()); tier = arg; }
+  else if (kind === "event") { th = seasonOf(today()); tier = Math.floor(arg / 10) * 2 + (arg % 10) % 2; }
   LGAudio.setTheme(th); LGAudio.setTier(tier); LGAudio.setBoost(boost); LGAudio.setMood(tense);
 }
 function unlockTheme(id) { S.newThemes = S.newThemes || []; if (S.newThemes.indexOf(id) < 0) S.newThemes.push(id); S.offer = id; }
@@ -111,16 +112,18 @@ function offerTheme() {
   $("thLater").onclick = () => { $("sheet").hidden = true; };
 }
 function openLevel(kind, arg, custom) {
+  if (kind === "event" && Math.floor(arg / 10) > chapterOf(today())) { toast("Эта глава откроется " + CHAPTER_START[Math.floor(arg / 10)] + " числа"); return false; }
   if (kind === "daily" && arg === today() && S.daily[arg]) { toast("✅ Сегодняшний сад уже пройден. Следующий откроется через " + nextDailyIn()); return false; }
   let lv, title, sub, h; musicFor(kind, arg);
   if (kind === "inf") { lv = arg <= 1 ? tutorialLevel(arg) : generate(hashStr("inf-" + arg), levelParams(arg)); title = arg <= 1 ? "Обучение" : "Уровень " + (arg + 1); sub = arg === 0 ? "уровень 1" : arg === 1 ? "цвета" : tierName(arg); h = (theme().base + arg * 23) % 360; }
   else if (kind === "daily") { const di = dailyInfo(arg); lv = generate(di.seed, di.params); title = "Ежедневный сад"; sub = di.label; h = di.hue; }
   else if (kind === "chaos") { lv = generate(hashStr("chaos-" + chaos.seed + "-" + arg), chaosParams(arg)); title = "⚡ Хаос"; sub = ""; h = (arg * 41 + 300) % 360; }
   else if (kind === "master") { lv = generate(hashStr("master-" + arg), masterParams(arg)); title = "🎯 Мастер · " + (arg + 1); sub = ""; h = (arg * 29 + 260) % 360; }
-  else if (kind === "event") { const wk = weekKey(today()), sn = seasonOf(today()); lv = generate(hashStr("event-" + wk + "-" + arg), eventParams(arg)); title = SEASONS[sn]; sub = "уровень " + (arg + 1) + "/" + EVENT_LEVELS; h = THEMES.find(t => t.id === sn).base; }
+  else if (kind === "event") { const t0 = today(), c = Math.floor(arg / 10), i = arg % 10; lv = generate(hashStr("event-" + monthKey(t0) + "-" + c + "-" + i), eventParams(c, i)); title = eventName(t0) + " · гл. " + (c + 1); sub = i >= 5 ? "🏁 финал месяца" : "уровень " + (i + 1) + "/" + chapterLevels(c); h = THEMES.find(t => t.id === seasonOf(t0)).base; }
   else { lv = custom; title = "Уровень друга"; sub = "идеал " + lv.par; h = 160; }
   cur = buildCur(kind, arg, lv, title, sub);
   if (kind === "master") cur.budget = lv.par + 1;
+  if (kind === "event") cur.evMonth = monthKey(today());
   if (kind === "custom") cur.enc = encodeLevel(lv);
   parts.length = 0; rings.length = 0; flash = 0; tutHand = null;
   setHue(h); $("win").hidden = true; $("wMenu").hidden = false; show("play"); updateHUD(); LGAudio.setProgress(cur.lit.size / cur.total);
@@ -217,9 +220,17 @@ function winLevel() {
   checkAch({ colors: cur.feat.colors, portal: cur.feat.portal, prism: cur.feat.prism, timed: cur.feat.timed }); save(); updateHUD(); setTimeout(showWin, 1200);
 }
 function eventWin(stars) {
-  const wk = weekKey(today()), sn = seasonOf(today()); S.event[wk] = S.event[wk] || [0, 0, 0, 0, 0];
-  S.event[wk][cur.arg] = Math.max(S.event[wk][cur.arg], stars); S.solved++;
-  if (S.event[wk].every(v => v > 0) && !S.unlock[sn]) { S.unlock[sn] = 1; unlockTheme(sn); setTimeout(() => LGAudio.chord(4), 1400); }
+  const mk = cur.evMonth, c = Math.floor(cur.arg / 10), i = cur.arg % 10, sn = seasonOf(mk + "-01");
+  const st = S.event[mk] = S.event[mk] || [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
+  const sum = a => a.reduce((x, y) => x + y, 0), was = st[c].every(v => v > 0), wasGold = sum(st[c]) >= eventGoal(c);
+  st[c][i] = Math.max(st[c][i], stars); S.solved++;
+  const done = st[c].every(v => v > 0), gold = done && sum(st[c]) >= eventGoal(c), rk = mk + ":" + c; S.eventRew = S.eventRew || {};
+  if (done && !was) { S.eventRew[rk] = { gold: false }; setTimeout(() => toast("🌼 Глава " + (c + 1) + " пройдена: в саду вырос сезонный цветок!"), 1500); }
+  if (gold && !(done && wasGold && was)) { (S.eventRew[rk] = S.eventRew[rk] || {}).gold = true; setTimeout(() => toast("✨ Золотой цветок главы " + (c + 1) + "!"), done && !was ? 4500 : 1500); }
+  if (st.every(ch => ch.every(v => v > 0)) && !S.badges[mk]) {
+    S.badges[mk] = 1; if (!S.unlock[sn]) { S.unlock[sn] = 1; unlockTheme(sn); }
+    setTimeout(() => LGAudio.chord(4), 1400); setTimeout(() => toast("🏅 Значок месяца «" + MONTH_NAMES[+mk.split("-")[1] - 1] + "» получен!"), 7500);
+  }
 }
 function leaveChaos() { if (chaos && !chaos.done && chaos.score > 0) { chaos.done = true; submitScore("chaos", weekKey(today()), { score: chaos.score }); } }
 function startChaos() { chaos = { seed: (Math.random() * 1e9) | 0, t: 90, score: 0, k: 0, done: false, prevBest: S.chaosBest, rec: false }; openLevel("chaos", 0); setTip("⚡ 90 секунд. Каждый решённый уровень добавляет 8 секунд", 5000); }
@@ -243,7 +254,7 @@ function showWin() {
   if (cur.challenge) t += "\nЦель друга: " + cur.challenge + " ход." + (cur.moves <= cur.challenge ? " Побит! 🏁" : "");
   $("wText").textContent = t; $("wText").style.whiteSpace = "pre-line";
   if (S.offer) setTimeout(offerTheme, 700);
-  $("wNext").hidden = (["inf", "master", "event"].indexOf(cur.kind) < 0 || (cur.kind === "event" && cur.arg >= EVENT_LEVELS - 1)) && !cur.fromGarden; if (cur.fromGarden) $("wNext").textContent = "В меню"; $("wNote").textContent = ""; $("win").hidden = false;
+  $("wNext").hidden = ["inf", "master", "event"].indexOf(cur.kind) < 0 && !cur.fromGarden; if (cur.fromGarden) $("wNext").textContent = "В меню"; else if (cur.kind === "event" && (cur.arg % 10) + 1 >= chapterLevels(Math.floor(cur.arg / 10))) $("wNext").textContent = "К сезону"; $("wNote").textContent = ""; $("win").hidden = false;
 }
 
 function shareLink() {
@@ -358,6 +369,10 @@ function publish() {
 /* ---------- menu & sheets ---------- */
 function sheet(html) { $("sheetBody").innerHTML = html; $("sheet").hidden = false; }
 function nextDailyIn() { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), s = Math.floor((m - n) / 1000); return pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s % 3600 / 60)) + ":" + pad(s % 60); }
+const EMO = { winter: "❄️", spring: "🌷", summer: "🌻", autumn: "🍂" };
+function monthLeftMs() { const n = nowD(); return new Date(n.getFullYear(), n.getMonth() + 1, 1) - n; }
+function leftText() { const ms = monthLeftMs(); if (ms > 3 * 86400000) return "ещё " + Math.ceil(ms / 86400000) + " дн."; const s = Math.floor(ms / 1000); return Math.floor(s / 86400) + "д " + pad(Math.floor(s % 86400 / 3600)) + ":" + pad(Math.floor(s % 3600 / 60)) + ":" + pad(s % 60); }
+function eventSubText() { const el = $("eventSub"); if (el) el.style.color = monthLeftMs() <= 3 * 86400000 ? "#ff9a9a" : ""; const st = S.event[monthKey(today())], n = st ? st.reduce((a, ch) => a + ch.filter(v => v > 0).length, 0) : 0; return n + "/" + EVENT_TOTAL + " · " + leftText(); }
 let menuDay = "", menuTick = 0;
 function refreshMenu() {
   const lv = S.inf.level; $("infSub").textContent = "Уровень " + (lv + 1) + " · " + tierName(lv);
@@ -365,8 +380,8 @@ function refreshMenu() {
   menuDay = t; $("btnDaily").classList.toggle("done", !!d);
   $("dailySub").textContent = d ? "✓ " + "⭐".repeat(d.stars) + " · следующий через " + nextDailyIn() : di.label + " · сложность " + (di.diff + 1) + "/7";
   $("chaosSub").textContent = "рекорд " + S.chaosBest;
-  const sn = seasonOf(t), wk = weekKey(t), ev = S.event[wk] || [], emo = { winter: "🎄", spring: "🌷", summer: "☀️", autumn: "🍂" }[sn];
-  $("eventT").textContent = emo + " Сезон"; $("eventSub").textContent = SEASONS[sn].replace(" сад", "") + " · " + ev.filter(v => v > 0).length + "/" + EVENT_LEVELS;
+  const sn = seasonOf(t), emo = { winter: "🎄", spring: "🌷", summer: "☀️", autumn: "🍂" }[sn];
+  $("eventT").textContent = emo + " " + MONTH_NAMES[+t.split("-")[1] - 1]; $("eventSub").textContent = eventSubText();
   $("masterSub").textContent = "ур. " + (S.master.level + 1) + " · рекорд " + S.master.best;
   $("btnSet").textContent = "Настройки" + (S.newThemes && S.newThemes.length ? " ●" : "");
   $("achSub").textContent = Object.keys(S.achv).length + "/" + ACHIEVEMENTS.length;
@@ -376,7 +391,7 @@ function refreshMenu() {
 setInterval(() => {
   if ($("menu").hidden) return; const t = today();
   if (t !== menuDay || ++menuTick % 30 === 0) refreshMenu();
-  else if (S.daily[t]) $("dailySub").textContent = "✓ " + "⭐".repeat(S.daily[t].stars) + " · следующий через " + nextDailyIn();
+  else { if (monthLeftMs() <= 3 * 86400000) { $("eventSub").textContent = eventSubText(); } if (S.daily[t]) $("dailySub").textContent = "✓ " + "⭐".repeat(S.daily[t].stars) + " · следующий через " + nextDailyIn(); }
 }, 1000);
 function openSettings() {
   const sc0 = document.querySelectorAll("#sheetBody .scroll")[0], keepTop = sc0 ? sc0.scrollTop : 0;
@@ -384,7 +399,7 @@ function openSettings() {
   const fresh = new Set(S.newThemes || []), ts = totalStars(), lk = t => (t.season ? !S.unlock[t.id] : ts < t.need);
   sheet('<h2>Настройки</h2><div class="scroll">' + tg("tS", "Звук", S.sound) + tg("tM", "Музыка", S.music) + tg("tV", "Вибрация", S.vib) + tg("tC", "Режим для дальтоников", S.cb) + tg("tR", "Меньше эффектов", S.rm)
     + '<div style="text-align:left;margin-top:12px;color:var(--mu);font-size:13px">Тема (откроется за звёзды: у тебя ' + ts + '⭐)</div><div class="th">' + THEMES.map(t => '<button data-th="' + t.id + '" class="' + (S.theme === t.id ? "sel " : "") + (lk(t) ? "lock" : "") + '">' + t.name + "<br><small>" + (lk(t) ? (t.season ? "🔒 сезон" : "🔒 " + t.need + "⭐") : (fresh.has(t.id) ? "новая ✨" : "✓")) + "</small></button>").join("") + '</div>'
-    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note" id="offNote" style="text-align:left">Офлайн-режим: проверяю…</div><div class="note">Laser Garden v5.3.2</div></div>');
+    + tg("tN", "🔔 Уведомления о ежедневном саде", S.notify) + '<div class="note" style="text-align:left">' + (cfgPush() ? "Придёт в 09:00 по Москве." : "Напоминание покажется внутри приложения.") + '</div><div class="tog" id="tU"><span>Проверить обновление</span><span>⟳</span></div><div class="tog" id="tX"><span>Сбросить прогресс</span><span>🗑</span></div><div class="note" id="offNote" style="text-align:left">Офлайн-режим: проверяю…</div><div class="note">Laser Garden v5.4.0</div></div>');
   { const sc1 = document.querySelectorAll("#sheetBody .scroll")[0]; if (sc1 && keepTop) sc1.scrollTop = keepTop; }
   offlineStatus().then(t => { const n = $("offNote"); if (n) n.textContent = "Офлайн-режим: " + t; });
   const bind = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; save(); if (after) after(); openSettings(); LGAudio.init(); LGAudio.tick(); }; };
@@ -461,9 +476,18 @@ function registerSW() {
 }
 
 function openEvent() {
-  const wk = weekKey(today()), sn = seasonOf(today()), done = S.event[wk] || [0, 0, 0, 0, 0], th = THEMES.find(t => t.id === sn);
-  const cells = done.map((v, i) => { const open = i === 0 || done[i - 1] > 0; return '<button data-ev="' + i + '"' + (open ? "" : " disabled") + ">" + (i + 1) + "<small>" + (v ? "⭐".repeat(v) : open ? "играть" : "🔒") + "</small></button>"; }).join("");
-  sheet("<h2>" + SEASONS[sn] + '</h2><p>Неделя ' + wk.split("-W")[1] + ". Пройди все 5 уровней, чтобы открыть тему «" + th.name + "»" + (S.unlock[sn] ? " (уже открыта ✓)" : "") + '.</p><div class="lvgrid">' + cells + "</div>");
+  const t = today(), mk = monthKey(t), cNow = chapterOf(t), sn = seasonOf(t), th = THEMES.find(x => x.id === sn), dim = daysInMonth(t);
+  const st = S.event[mk] || [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]], rew = S.eventRew || {};
+  const pct = Math.max(2, Math.min(100, Math.round(100 * (1 - monthLeftMs() / (dim * 86400000)))));
+  let h = "<h2>" + EMO[sn] + " " + eventName(t) + "</h2><p>" + MONTH_NAMES[+t.split("-")[1] - 1] + ": " + leftText() + ". Проходи главы и собирай сезонные цветки. За все " + EVENT_TOTAL + " уровней: тема «" + th.name + "» и значок месяца." + (S.badges[mk] ? " 🏅 Значок получен!" : "") + '</p><div class="bar"><i style="width:' + pct + '%"></i></div><div class="scroll">';
+  for (let c = 0; c < 4; c++) {
+    const n = chapterLevels(c), sum = st[c].reduce((a, b) => a + b, 0), done = st[c].every(v => v > 0), rw = rew[mk + ":" + c], goal = eventGoal(c), max = n * 3;
+    const status = c > cNow ? "🔒 откроется " + CHAPTER_START[c] + " числа" : rw ? (rw.gold ? "✨ золотой цветок" : "🌼 цветок получен") : "открыта";
+    h += '<div class="chh"><b>Глава ' + (c + 1) + "</b><span>" + status + '</span></div><div class="lvgrid" style="grid-template-columns:repeat(' + n + ',1fr)">';
+    for (let i = 0; i < n; i++) { const open = c <= cNow && (i === 0 || st[c][i - 1] > 0); h += '<button data-ev="' + (c * 10 + i) + '"' + (open ? "" : " disabled") + ">" + (i === 5 ? "🏁" : i + 1) + "<small>" + (st[c][i] ? "⭐".repeat(st[c][i]) : open ? "играть" : "🔒") + "</small></button>"; }
+    h += '</div><div class="note" style="margin:0">⭐ ' + sum + "/" + max + " · золотой цветок от " + goal + (done && !(rw && rw.gold) ? " (улучши звёзды)" : "") + "</div>";
+  }
+  sheet(h + "</div>");
   document.querySelectorAll("#sheetBody [data-ev]").forEach(b => { b.onclick = () => { $("sheet").hidden = true; LGAudio.init(); openLevel("event", +b.dataset.ev); }; });
 }
 let rankTab = "daily";
@@ -545,7 +569,7 @@ $("hBack").onclick = () => { $("win").hidden = true; leaveChaos(); show("menu");
 $("hUndo").onclick = doUndo; $("hHint").onclick = doHint;
 $("hReset").onclick = () => { if (cur && cur.kind !== "edit") { const ch = cur.challenge, fg = cur.fromGarden; if (cur.kind === "custom") openLevel("custom", 0, cur.lv); else openLevel(cur.kind, cur.arg); if (ch) cur.challenge = ch; if (fg) cur.fromGarden = true; } };
 $("wMenu").onclick = () => { $("win").hidden = true; leaveChaos(); show("menu"); };
-$("wNext").onclick = () => { $("win").hidden = true; if (cur.fromGarden) { show("menu"); return; } if (cur.kind === "chaos") startChaos(); else if (cur.kind === "master") openLevel("master", cur.failed ? cur.arg : cur.arg + 1); else if (cur.kind === "event") openLevel("event", cur.arg + 1); else openLevel("inf", cur.arg + 1); };
+$("wNext").onclick = () => { $("win").hidden = true; if (cur.fromGarden) { show("menu"); return; } if (cur.kind === "chaos") startChaos(); else if (cur.kind === "master") openLevel("master", cur.failed ? cur.arg : cur.arg + 1); else if (cur.kind === "event") { if ((cur.arg % 10) + 1 < chapterLevels(Math.floor(cur.arg / 10))) openLevel("event", cur.arg + 1); else { show("menu"); openEvent(); } } else openLevel("inf", cur.arg + 1); };
 $("wShare").onclick = share; $("wCard").onclick = shareCard;
 document.querySelectorAll("#editBar [data-tool]").forEach(b => { b.onclick = () => selTool(b.dataset.tool); });
 $("eColor").onclick = () => { cur.brush = (cur.brush + 1) % ECOL.length; $("eColor").textContent = "Цвет: " + ECOL[cur.brush][1]; };
@@ -586,6 +610,7 @@ function gardenTap(e) {
   for (const p of gardenHits) { const d = Math.hypot(p.x - px, p.y - py); if (d < bd) { bd = d; best = p; } }
   if (!best) return;
   burst(best.x, best.y, 26, best.h); ring(best.x, best.y, best.h, 70 * D); LGAudio.note(best.n % 10, 1.6, 0.2); vib(10);
+  if (best.k === "e") { const [mk, c] = best.ek.split(":"); toast(EMO[seasonOf(mk + "-01")] + " " + eventName(mk + "-01") + " · " + MONTH_NAMES[+mk.split("-")[1] - 1] + ", глава " + (+c + 1) + (best.gold ? " · золотой цветок ✨" : " · сезонный цветок")); return; }
   const label = best.k === "d" ? "ежедневный сад " + best.d.split("-").reverse().join(".") : "уровень " + (best.n + 1);
   toast("🌸 " + plantName(best.k, best.n) + " · " + label + " · " + "⭐".repeat(best.s) + (best.s >= 3 || (best.k === "d" && best.d === today()) ? "" : "\n👆 Тапни здесь, чтобы перепройти и улучшить цветок"), best.s >= 3 || (best.k === "d" && best.d === today()) ? null : () => { LGAudio.init(); LGAudio.tick(); if (best.k === "d") openLevel("daily", best.d); else openLevel("inf", best.n); if (cur) cur.fromGarden = true; });
 }
@@ -593,6 +618,16 @@ function drawGarden() {
   gardenHits.length = 0;
   const list = []; Object.keys(S.inf.stars).forEach(n => list.push({ n: +n, s: S.inf.stars[n], k: "i" })); Object.keys(S.daily).forEach(d => list.push({ n: hashStr(d) % 1000, s: S.daily[d].stars, k: "d", d }));
   list.sort((a, b) => a.n - b.n); const arr = list.slice(-110); g.globalCompositeOperation = "lighter";
+  const rewardPlants = () => {
+    Object.keys(S.eventRew || {}).forEach(k => {
+      const rw = S.eventRew[k], r = rng(hashStr("rw" + k)), mk = k.split(":")[0], c = +k.split(":")[1], sn = seasonOf(mk + "-01");
+      const x = (0.06 + r() * 0.88) * W, base = H * (0.985 - r() * 0.03), hgt = H * (0.075 + r() * 0.05), hh = rw.gold ? 45 : THEMES.find(q => q.id === sn).base, sw = Math.sin(T * 0.8 + c) * hgt * 0.1;
+      g.save(); g.strokeStyle = "hsla(" + hh + ",80%,55%,.6)"; g.lineWidth = 2 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
+      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = Math.round((rw.gold ? 30 : 24) * D) + "px system-ui,sans-serif"; g.fillText(EMO[sn], tx, ty);
+      if (rw.gold) { g.globalCompositeOperation = "lighter"; g.strokeStyle = "hsla(45,100%,65%," + (0.4 + 0.3 * Math.sin(T * 2 + c)) + ")"; g.lineWidth = 2 * D; g.beginPath(); g.arc(tx, ty, 22 * D, 0, 6.28); g.stroke(); }
+      g.restore(); gardenHits.push({ x: tx, y: ty, n: 0, k: "e", s: rw.gold ? 3 : 2, h: hh, ek: k, gold: rw.gold });
+    });
+  };
   arr.forEach(p => {
     const r = rng(hashStr("pl" + p.k + p.n)), x = (0.04 + r() * 0.92) * W, base = H * (0.985 - r() * 0.04), hgt = H * (0.04 + p.s * 0.028 + r() * 0.05);
     const h = p.k === "d" ? 45 : (theme().base + p.n * 23) % 360, sw = Math.sin(T * 0.8 + p.n) * hgt * 0.12;
@@ -602,6 +637,7 @@ function drawGarden() {
     g.beginPath(); g.arc(tx, ty, (p.s >= 3 ? 4.5 : 3) * D, 0, 6.28); g.fill();
     if (p.s >= 3) { g.fillStyle = "hsla(" + h + ",100%,70%,.14)"; g.beginPath(); g.arc(tx, ty, 17 * D * (1 + 0.2 * Math.sin(T * 2 + p.n)), 0, 6.28); g.fill(); }
   });
+  rewardPlants();
   g.globalCompositeOperation = "source-over";
 }
 function drawMenuScene() {
@@ -714,5 +750,5 @@ layout(); show("menu"); syncState();
 if (!handleHash() && S.notify && !S.daily[today()]) setTimeout(() => setTip("🌱 Ежедневный сад ждёт тебя", 6000), 500);
 requestAnimationFrame(loop); registerSW();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.sound && LGAudio.state !== "none" && LGAudio.state !== "running") setTimeout(() => { if (LGAudio.state !== "running") toast("🔇 Тапни по экрану, чтобы вернуть звук"); }, 700); });
-window.__LG = { offerTheme, openEvent, openRank, gardenTap, updateCharge, tryWin, openLevel, openEditor, startChaos, flip, doHint, editTap, selTool, publish, renderCard, handleHash, S: () => S, cur: () => cur, chaos: () => chaos, endChaos };
+window.__LG = { setNow: d => { nowOv = d; }, offerTheme, openEvent, openRank, gardenTap, updateCharge, tryWin, openLevel, openEditor, startChaos, flip, doHint, editTap, selTool, publish, renderCard, handleHash, S: () => S, cur: () => cur, chaos: () => chaos, endChaos };
 })();

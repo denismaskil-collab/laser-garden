@@ -40,9 +40,14 @@ L.openLevel("master",0);solve();out.master=[L.cur().over,L.S().master.level];
 let failed=false;for(let k=1;k<8&&!failed;k++){L.openLevel("master",k);const c=L.cur();let pick=null;for(let y=0;y<9&&!pick;y++)for(let x=0;x<7;x++){const ch=c.m.g[y][x];if((ch==="/"||ch==="\\")&&c.lv.sol[y][x]===ch){pick=[x,y];break}}
  if(!pick)continue;for(let i=0;i<c.budget&&!c.over;i++)L.flip(pick[0],pick[1],false);if(c.failed)failed=true}
 out.masterFail=failed;
-// event
-for(let i=0;i<5;i++){L.openLevel("event",i);solve();charge()}
-out.event=[Object.keys(L.S().unlock),L.S().event[Object.keys(L.S().event)[0]].every(v=>v>0)];
+// event: месячный сезон
+L.setNow(new Date(2026,11,10,12));out.evLock=[L.openLevel("event",20),L.cur()&&L.cur().kind];
+L.setNow(new Date(2026,11,28,12));
+for(let c=0;c<4;c++)for(let i=0;i<[5,5,5,6][c];i++){L.openLevel("event",c*10+i);solve();charge()}
+{const S=L.S(),st=S.event["2026-12"];out.event=[Object.keys(S.unlock),st.map(a=>a.length).join(),Object.keys(S.eventRew).join(),Object.values(S.eventRew).map(r=>r.gold).join(),!!S.badges["2026-12"],els.eventSub.textContent.length>0]}
+els.hBack.onclick&&L.cur()&&els.hBack.onclick();frame(2);L.openEvent();
+{const hits=window.__gardenHits.filter(q=>q.k==="e");out.evGarden=[hits.length];if(hits[0]){L.gardenTap({clientX:hits[0].x/2,clientY:hits[0].y/2});out.evGarden.push(els.toast.firstChild.textContent.slice(0,40))}}
+L.setNow(null);
 // streak freeze
 (function(){const d=new Date(),p=n=>String(n).padStart(2,"0"),f=x=>x.getFullYear()+"-"+p(x.getMonth()+1)+"-"+p(x.getDate());const t0=f(d);const d2=new Date(d);d2.setDate(d2.getDate()-2);const S=L.S();delete S.daily[t0];S.streak={count:5,last:f(d2),best:5};S.freezes=1;
  L.openLevel("daily",t0);solve();charge();out.freeze=[S.freezes,S.streak.count,S.freezeUsed]})();

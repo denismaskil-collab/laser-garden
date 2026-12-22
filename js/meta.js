@@ -24,9 +24,10 @@ const ACHIEVEMENTS = [
   { id: "chaos10", n: "Мастер хаоса", d: "Реши 10 уровней в режиме «Хаос»", ok: (S) => S.chaosBest >= 10 },
   { id: "architect", n: "Архитектор", d: "Опубликуй свой уровень", ok: (S) => S.published >= 1 },
   { id: "master5", n: "Мастер", d: "Пройди 5 уровней режима «Мастер»", ok: (S) => S.master.best >= 5 },
-  { id: "season", n: "Сезонный садовод", d: "Пройди все 5 уровней сезонного сада", ok: (S) => Object.keys(S.unlock || {}).length >= 1 },
+  { id: "season", n: "Сезонный садовод", d: "Пройди все 21 уровень месяца и открой тему сезона", ok: (S) => Object.keys(S.unlock || {}).length >= 1 },
   { id: "prism", n: "Радужный луч", d: "Пройди уровень с призмой", ok: (S, c) => c.prism },
   { id: "charge", n: "Терпение", d: "Пройди уровень с заряжаемым кристаллом", ok: (S, c) => c.timed },
+  { id: "golden", n: "Золотой цветок", d: "Получи золотой цветок в сезонном саду", ok: (S) => Object.keys(S.eventRew || {}).some(k => S.eventRew[k].gold) },
   { id: "freeze", n: "Ледяное сердце", d: "Спаси серию заморозкой", ok: (S) => S.freezeUsed >= 1 }
 ];
 const TIPS = {

@@ -96,7 +96,7 @@ function levelParams(n) {
   };
 }
 function masterParams(k) { return Object.assign(levelParams(Math.min(26, 4 + Math.floor(k * 1.1))), { timed: 0 }); }
-function eventParams(i) { return levelParams(7 + i * 3); }
+function eventParams(c, i) { return levelParams(i >= 5 ? 32 : 6 + c * 5 + i * 2); }
 
 function scramble(m, r, minPar) {
   const rot = []; for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) if (isRot(m.g[y][x])) rot.push([x, y]);
@@ -203,7 +203,14 @@ function weekKey(ds) {
   const y0 = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1)), wk = Math.ceil(((dt - y0) / 86400000 + 1) / 7);
   return dt.getUTCFullYear() + "-W" + String(wk).padStart(2, "0");
 }
-const EVENT_LEVELS = 5;
+const MONTH_NAMES = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+const CHAPTER_START = [1, 8, 15, 22], EVENT_TOTAL = 21;
+const monthKey = ds => ds.slice(0, 7);
+const daysInMonth = ds => { const [y, m] = ds.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+const chapterOf = ds => { const d = +ds.split("-")[2]; return d <= 7 ? 0 : d <= 14 ? 1 : d <= 21 ? 2 : 3; };
+const chapterLevels = c => (c === 3 ? 6 : 5);
+const eventGoal = c => (c === 3 ? 15 : 12);
+const eventName = ds => (+ds.split("-")[1] === 12 ? "Новогодний сад" : SEASONS[seasonOf(ds)]);
 // Обучающие уровни. 0: два зеркала и два кристалла. 1: цвета (красный + синий = пурпур).
 function tutorialLevel(k) {
   const g = Array.from({ length: R }, () => Array(C).fill(".")); let em, req;
@@ -212,6 +219,6 @@ function tutorialLevel(k) {
   const lv = levelFromRows(g.map(r => r.join("")), em, req);
   lv.tutorial = k === 1 ? 2 : 1; return lv;
 }
-const API = { tutorialLevel, masterParams, eventParams, seasonOf, weekKey, SEASONS, EVENT_LEVELS, C, R, BS, DV, FCOL, trace, generate, levelParams, chaosParams, tierName, dailyInfo, emojiArt, hashStr, rng, modelOf, solveInfo, levelFromRows, encodeLevel, decodeLevel, scramble, countCrystals, isRot };
+const API = { tutorialLevel, masterParams, eventParams, seasonOf, weekKey, SEASONS, MONTH_NAMES, CHAPTER_START, EVENT_TOTAL, monthKey, daysInMonth, chapterOf, chapterLevels, eventGoal, eventName, C, R, BS, DV, FCOL, trace, generate, levelParams, chaosParams, tierName, dailyInfo, emojiArt, hashStr, rng, modelOf, solveInfo, levelFromRows, encodeLevel, decodeLevel, scramble, countCrystals, isRot };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LG = API;
 })(typeof window !== "undefined" ? window : globalThis);

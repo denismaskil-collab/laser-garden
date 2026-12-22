@@ -88,3 +88,4 @@ input,textarea{font:inherit;color:#fff;background:rgba(255,255,255,.08);border:1
 #toast>div{white-space:pre-line}#toast>div.click{pointer-events:auto;cursor:pointer}
 .th{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.th button{min-width:0;padding:9px 2px;font-size:12px;line-height:1.25}.scroll{max-height:62vh;max-height:62dvh;overscroll-behavior:contain}
 .big.done{opacity:.72;filter:saturate(.55)}
+.bar{height:8px;border-radius:6px;background:rgba(255,255,255,.12);margin:6px 0 10px;overflow:hidden}.bar>i{display:block;height:100%;background:linear-gradient(90deg,#6cf,#fc6)}.chh{display:flex;justify-content:space-between;align-items:baseline;text-align:left;margin-top:10px;font-size:14px}.chh span{font-size:12px;color:var(--mu)}

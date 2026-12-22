@@ -11,7 +11,7 @@ new Function("self", "caches", "location", "URL", "Request", "Response", "fetch"
   let pr; handlers.install({ waitUntil: x => { pr = x; } }); await pr;
   let nr; handlers.fetch({ request: { method: "GET", url: "https://x.github.io/laser-garden/", mode: "navigate" }, respondWith: x => { nr = x; } });
   const txt = await (await nr).text();
-  const ok = opened[0] === "laser-garden-5.3.2" && added[0] >= 8 && txt.includes("ok");
+  const ok = opened[0] === "laser-garden-5.4.0" && added[0] >= 8 && txt.includes("ok");
   console.log(JSON.stringify({ opened: opened[0], added: added[0], txt }));
   process.exit(ok ? 0 : 1);
 })();
