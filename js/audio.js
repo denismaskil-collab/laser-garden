@@ -1,6 +1,6 @@
 (function (root) {
 "use strict";
-let AC, master, enabled = true, musicOn = true, bus = {}, timer = 0, nextT = 0, step = 0, mode = "off", prog = 0, started = false;
+let fbG, wetG, hiddenMute = false, AC, master, enabled = true, musicOn = true, bus = {}, timer = 0, nextT = 0, step = 0, mode = "off", prog = 0, started = false;
 const SC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 const CH = [[0, [0, 3, 7]], [8, [0, 4, 7]], [3, [0, 4, 7]], [10, [0, 4, 7]]];
 const STEP = 0.25;
@@ -20,21 +20,21 @@ function init() {
     try { const sb = AC.createBufferSource(); sb.buffer = AC.createBuffer(1, 1, 22050); sb.connect(AC.destination); sb.start(0); } catch (e) {}
     master = AC.createGain(); master.gain.value = 0.65;
     const delay = AC.createDelay(); delay.delayTime.value = 0.375;
-    const fb = AC.createGain(); fb.gain.value = 0.38; const wet = AC.createGain(); wet.gain.value = 0.45;
+    const fb = AC.createGain(); fb.gain.value = 0.38; const wet = AC.createGain(); wet.gain.value = 0.45; fbG = fb; wetG = wet;
     master.connect(AC.destination); master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(AC.destination);
     ["bass", "pad", "arp", "lead"].forEach(n => { const g = AC.createGain(); g.gain.value = 0; g.connect(master); bus[n] = g; });
     started = true; setMode(mode); if (!timer) timer = setInterval(sched, 40);
   } catch (e) { AC = null; }
 }
 function tone(dest, type, f, t, len, v, att) {
-  if (!AC || AC.state !== "running") return;
+  if (!AC || AC.state !== "running" || hiddenMute) return;
   const o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.value = f; att = att || 0.01;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   o.connect(g); g.connect(dest); o.start(t); o.stop(t + len + 0.05);
 }
 function sched() {
-  if (!AC || AC.state !== "running" || !musicOn || !enabled || mode === "off") return;
+  if (!AC || AC.state !== "running" || hiddenMute || !musicOn || !enabled || mode === "off") return;
   if (nextT < AC.currentTime - 0.5) nextT = AC.currentTime + 0.05;
   while (nextT < AC.currentTime + 0.2) { play(step, nextT); nextT += STEP; step++; }
 }
@@ -70,7 +70,7 @@ function note(i, len = 1.4, v = 0.22) {
   [["sine", 1, 1], ["triangle", 2, 0.4], ["sine", 3, 0.15]].forEach(([ty, m, a]) => tone(master, ty, f * m, t, len, v * a, 0.012));
 }
 function blip(f0, f1, dur, v, type) {
-  if (!AC || !enabled || AC.state !== "running") return;
+  if (!AC || !enabled || AC.state !== "running" || hiddenMute) return;
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
   o.type = type || "square"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.02);
@@ -92,17 +92,22 @@ root.LGAudio = {
 if (typeof document !== "undefined" && document.addEventListener) {
   ["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach(ev => document.addEventListener(ev, () => { if (!document.hidden) init(); }, { capture: true, passive: true }));
   // Свернули приложение: глушим контекст и снимаем режим playback, иначе iOS продолжит играть в фоне
+  const level = (g, v, tc) => { try { g.gain.cancelScheduledValues(AC.currentTime); if (tc) g.gain.setTargetAtTime(v, AC.currentTime, tc); else g.gain.setValueAtTime(v, AC.currentTime); } catch (e) {} };
   const hide = () => {
+    hiddenMute = true;
+    if (AC) { level(master, 0); level(wetG, 0); level(fbG, 0); }
     try { if (AC && AC.state === "running" && AC.suspend) { const p = AC.suspend(); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
     try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) {}
   };
   const show = () => {
-    applySession(); if (!AC) return;
+    hiddenMute = false; applySession(); if (!AC) return;
     const t0 = AC.currentTime;
     try { const p = AC.resume && AC.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    level(master, 0.65, 0.05); level(wetG, 0.45, 0.05); level(fbG, 0.38, 0.05); nextT = AC.currentTime + 0.1;
     setTimeout(() => { try { if (AC && !document.hidden && AC.state === "running" && AC.currentTime === t0) AC.suspend().then(() => AC.resume()).catch(() => {}); } catch (e) {} }, 400);
   };
   document.addEventListener("visibilitychange", () => (document.hidden ? hide() : show()));
+  document.addEventListener("freeze", hide); document.addEventListener("resume", () => { if (!document.hidden) show(); });
   window.addEventListener("pagehide", hide);
   window.addEventListener("pageshow", () => { if (!document.hidden) show(); });
   window.addEventListener("focus", () => { if (!document.hidden && AC && AC.state !== "running") show(); });
