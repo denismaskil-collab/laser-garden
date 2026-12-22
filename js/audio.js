@@ -1,33 +1,64 @@
 (function (root) {
 "use strict";
-let AC, master, enabled = true;
+let AC, master, enabled = true, musicOn = true, bus = {}, timer = 0, nextT = 0, step = 0, mode = "off", prog = 0, started = false;
 const SC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+const CH = [[0, [0, 3, 7]], [8, [0, 4, 7]], [3, [0, 4, 7]], [10, [0, 4, 7]]];
+const STEP = 0.25;
+const hz = s => 220 * Math.pow(2, s / 12);
+
 function init() {
   if (AC) { if (AC.state === "suspended") AC.resume(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     master = AC.createGain(); master.gain.value = 0.65;
-    const delay = AC.createDelay(); delay.delayTime.value = 0.33;
-    const fb = AC.createGain(); fb.gain.value = 0.4;
-    const wet = AC.createGain(); wet.gain.value = 0.5;
+    const delay = AC.createDelay(); delay.delayTime.value = 0.375;
+    const fb = AC.createGain(); fb.gain.value = 0.38; const wet = AC.createGain(); wet.gain.value = 0.45;
     master.connect(AC.destination); master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(AC.destination);
-    [55, 82.4, 110.2].forEach((f, i) => {
-      const o = AC.createOscillator(), g = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain();
-      o.type = "sine"; o.frequency.value = f; g.gain.value = 0.03;
-      l.frequency.value = 0.07 + i * 0.04; lg.gain.value = 0.02; l.connect(lg); lg.connect(g.gain);
-      o.connect(g); g.connect(master); o.start(); l.start();
-    });
+    ["bass", "pad", "arp", "lead"].forEach(n => { const g = AC.createGain(); g.gain.value = 0; g.connect(master); bus[n] = g; });
+    started = true; setMode(mode); if (!timer) timer = setInterval(sched, 40);
   } catch (e) { AC = null; }
+}
+function tone(dest, type, f, t, len, v, att) {
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = f; att = att || 0.01;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + len + 0.05);
+}
+function sched() {
+  if (!AC || !musicOn || !enabled || mode === "off") return;
+  if (nextT < AC.currentTime - 0.5) nextT = AC.currentTime + 0.05;
+  while (nextT < AC.currentTime + 0.2) { play(step, nextT); nextT += STEP; step++; }
+}
+function play(s, t) {
+  const bar = Math.floor(s / 8) % 4, pos = s % 8, [root, iv] = CH[bar];
+  if (pos === 0) {
+    tone(bus.bass, "triangle", hz(root - 24), t, 1.9, 0.5, 0.02);
+    iv.forEach(i => tone(bus.pad, "sine", hz(root + i), t, 2.2, 0.16, 0.5));
+    tone(bus.pad, "sine", hz(root + iv[0] + 12), t, 2.2, 0.1, 0.5);
+  }
+  if (pos === 4) tone(bus.bass, "triangle", hz(root - 12), t, 0.5, 0.3, 0.01);
+  const a = iv[(pos * 3 + bar) % 3] + 12 + (pos % 4 === 3 ? 12 : 0);
+  tone(bus.arp, "triangle", hz(root + a), t, 0.5, 0.2, 0.005);
+  if (pos % 2 === 1 && Math.sin(s * 12.9898) > 0.1) { const n = SC[(s * 7) % SC.length]; tone(bus.lead, "sine", hz(n + 12), t, 0.9, 0.2, 0.005); }
+}
+function setMode(m) {
+  mode = m; if (!AC) return;
+  const k = 1.2, tt = AC.currentTime;
+  const t = m === "menu" ? { bass: 0, pad: 0.9, arp: 0.35, lead: 0 } : m === "play" ? { bass: 0.8, pad: 0, arp: 0, lead: 0 } : { bass: 0, pad: 0, arp: 0, lead: 0 };
+  for (const n in bus) bus[n].gain.setTargetAtTime(enabled && musicOn ? t[n] : 0, tt, k);
+  if (m !== "off" && !timer) timer = setInterval(sched, 40);
+}
+function setProgress(p) {
+  prog = p; if (!AC || mode !== "play") return;
+  const tt = AC.currentTime, on = enabled && musicOn;
+  bus.pad.gain.setTargetAtTime(on && p >= 0.3 ? 0.9 : 0, tt, 0.6);
+  bus.arp.gain.setTargetAtTime(on && p >= 0.6 ? 0.8 : 0, tt, 0.5);
+  bus.lead.gain.setTargetAtTime(on && p >= 1 ? 0.9 : 0, tt, 0.3);
 }
 function note(i, len = 1.4, v = 0.22) {
   if (!AC || !enabled) return;
   const f = 261.63 * Math.pow(2, SC[((i % SC.length) + SC.length) % SC.length] / 12), t = AC.currentTime;
-  [["sine", 1, 1], ["triangle", 2, 0.4], ["sine", 3, 0.15]].forEach(([ty, m, a]) => {
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = ty; o.frequency.value = f * m;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.1);
-  });
+  [["sine", 1, 1], ["triangle", 2, 0.4], ["sine", 3, 0.15]].forEach(([ty, m, a]) => tone(master, ty, f * m, t, len, v * a, 0.012));
 }
 function blip(f0, f1, dur, v, type) {
   if (!AC || !enabled) return;
@@ -38,11 +69,14 @@ function blip(f0, f1, dur, v, type) {
 }
 function chord(base) { [0, 2, 4, 6, 9].forEach((n, i) => setTimeout(() => note(base + n, 2.6, 0.18), i * 110)); }
 root.LGAudio = {
-  init, note, chord,
-  click: () => blip(900, 300, 0.06, 0.05),
-  tick: () => blip(500, 700, 0.05, 0.04, "sine"),
+  init, note, chord, setMode, setProgress,
+  click: () => blip(900, 300, 0.06, 0.05), tick: () => blip(500, 700, 0.05, 0.04, "sine"),
   hint: () => { note(7, 0.8, 0.12); setTimeout(() => note(9, 0.8, 0.12), 120); },
   undo: () => blip(400, 200, 0.08, 0.05, "triangle"),
-  set enabled(v) { enabled = v; }, get enabled() { return enabled; }
+  portal: () => blip(300, 1200, 0.18, 0.05, "sine"),
+  fail: () => { blip(300, 80, 0.5, 0.08, "sawtooth"); },
+  achieve: () => [0, 4, 7, 12].forEach((n, i) => setTimeout(() => note(n, 1, 0.14), i * 80)),
+  set enabled(v) { enabled = v; if (AC) setMode(mode); }, get enabled() { return enabled; },
+  set music(v) { musicOn = v; if (AC) { setMode(mode); setProgress(prog); } }, get music() { return musicOn; }
 };
 })(window);

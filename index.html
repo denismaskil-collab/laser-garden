@@ -18,7 +18,8 @@
   <div class="logo"><h1>Лазерный сад</h1><p class="tag">Направь свет — разбуди кристаллы</p></div>
   <button id="btnInf" class="big main"><span class="t">Бесконечный сад</span><span class="s" id="infSub"></span></button>
   <button id="btnDaily" class="big gold"><span class="t">Ежедневный сад</span><span class="s" id="dailySub"></span></button>
-  <div class="row"><button id="btnHow" class="sm">Как играть</button><button id="btnSet" class="sm">Настройки</button></div>
+  <div class="row"><button id="btnChaos" class="big pink"><span class="t">⚡ Хаос</span><span class="s" id="chaosSub"></span></button><button id="btnEdit" class="big teal"><span class="t">🛠 Редактор</span><span class="s">свой уровень</span></button></div>
+  <div class="row"><button id="btnHow" class="sm">Как играть</button><button id="btnAch" class="sm">Награды</button><button id="btnSet" class="sm">Настройки</button></div>
   <div id="statline"></div>
 </div>
 
@@ -32,6 +33,17 @@
   </div>
 </div>
 
+<div id="tip" hidden></div>
+<div id="toast" hidden></div>
+<div id="editBar" hidden>
+  <div class="tools">
+    <button data-tool="emit">🔦<small>эмиттер</small></button><button data-tool="mir">🪞<small>зеркало</small></button><button data-tool="fix">⚙️<small>фикс</small></button>
+    <button data-tool="wall">⬛<small>стена</small></button><button data-tool="split">🔷<small>делитель</small></button><button data-tool="crys">💎<small>кристалл</small></button>
+    <button data-tool="filt">🔶<small>фильтр</small></button><button data-tool="port">🌀<small>портал</small></button><button data-tool="erase">🧽<small>стереть</small></button>
+  </div>
+  <div class="tools2"><button id="eColor" class="btn">Цвет: белый</button><button id="ePub" class="btn pri">Проверить и опубликовать</button></div>
+</div>
+
 <div id="win" class="modal" hidden>
   <div class="card">
     <div class="stars" id="wStars"><i>⭐</i><i>⭐</i><i>⭐</i></div>
@@ -39,7 +51,8 @@
     <p class="c" id="wText"></p>
     <div class="btns">
       <button class="btn pri" id="wNext">Дальше</button>
-      <button class="btn" id="wShare">Поделиться</button>
+      <button class="btn" id="wCard">Поделиться картинкой</button>
+      <button class="btn" id="wShare">Поделиться ссылкой</button>
       <button class="btn" id="wMenu">В меню</button>
     </div>
     <div class="note" id="wNote"></div>
@@ -52,6 +65,7 @@
 
 <script src="js/engine.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/meta.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
