@@ -50,9 +50,9 @@ export async function runDaily(env) {
 // ---------- рейтинг ----------
 const TTL = 60 * 86400;
 const NICK = /^[\p{L}\p{N} _.\-]{2,16}$/u;
-const kindKey = { daily: /^\d{4}-\d{2}-\d{2}$/, chaos: /^\d{4}-W\d{2}$/ };
-const better = (kind, a, b) => (kind === "chaos" ? (b.score > a.score) : (b.moves < a.moves || (b.moves === a.moves && b.stars > a.stars)));
-const sortFn = kind => (kind === "chaos" ? (x, y) => y.score - x.score || x.t - y.t : (x, y) => x.moves - y.moves || y.stars - x.stars || x.t - y.t);
+const kindKey = { daily: /^\d{4}-\d{2}-\d{2}$/, chaos: /^\d{4}-W\d{2}$/, stars: /^(all|\d{4}-W\d{2})$/ };
+const better = (kind, a, b) => (kind === "stars" ? (b.stars > a.stars) : kind === "chaos" ? (b.score > a.score) : (b.moves < a.moves || (b.moves === a.moves && b.stars > a.stars)));
+const sortFn = kind => (kind === "stars" ? (x, y) => y.stars - x.stars || x.t - y.t : kind === "chaos" ? (x, y) => y.score - x.score || x.t - y.t : (x, y) => x.moves - y.moves || y.stars - x.stars || x.t - y.t);
 const lbKey = (kind, key, pid) => "lb:" + kind + ":" + key + ":" + pid;
 
 export async function postScore(body, env) {
@@ -65,14 +65,17 @@ export async function postScore(body, env) {
   if (kind === "daily") {
     rec.moves = Math.floor(+body.moves); rec.stars = Math.floor(+body.stars);
     if (!(rec.moves >= 1 && rec.moves <= 400 && rec.stars >= 1 && rec.stars <= 3)) return { st: 400, o: { error: "bad result" } };
+  } else if (kind === "stars") {
+    rec.stars = Math.floor(+body.stars);
+    if (!(rec.stars >= 1 && rec.stars <= 1000000)) return { st: 400, o: { error: "bad result" } };
   } else {
     rec.score = Math.floor(+body.score);
     if (!(rec.score >= 0 && rec.score <= 500)) return { st: 400, o: { error: "bad result" } };
   }
-  const k = lbKey(kind, key, pid), prev = await env.SUBS.get(k);
+  const k = lbKey(kind, key, pid), prev = await env.SUBS.get(k), ttl = key === "all" ? 400 * 86400 : TTL;
   let old = null; try { old = prev ? JSON.parse(prev) : null; } catch (e) {}
-  if (old && !better(kind, old, rec)) { if (old.nick !== nick) { old.nick = nick; await env.SUBS.put(k, JSON.stringify(old), { expirationTtl: TTL, metadata: old }); } return { st: 200, o: { ok: true, kept: true } }; }
-  await env.SUBS.put(k, JSON.stringify(rec), { expirationTtl: TTL, metadata: rec });
+  if (old && !better(kind, old, rec)) { if (old.nick !== nick) { old.nick = nick; await env.SUBS.put(k, JSON.stringify(old), { expirationTtl: ttl, metadata: old }); } return { st: 200, o: { ok: true, kept: true } }; }
+  await env.SUBS.put(k, JSON.stringify(rec), { expirationTtl: ttl, metadata: rec });
   return { st: 200, o: { ok: true } };
 }
 

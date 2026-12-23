@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const cv = $("cv"); let g = cv.getContext("2d");
 const rootEl = document.documentElement, KEY = "laser-garden-v2";
 
-const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, published: 0, solved: 0, notify: false, tut2: false, freezes: 0, freezeUsed: 0, unlock: {}, event: {}, master: { level: 0, best: 0 }, nick: "", pid: "", friends: [], rmUser: false, lowres: false, perfChecked: false, newThemes: [], offer: null, eventRew: {}, badges: {} });
+const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, wkBase: { k: "", v: 0 }, published: 0, solved: 0, notify: false, tut2: false, freezes: 0, freezeUsed: 0, unlock: {}, event: {}, master: { level: 0, best: 0 }, nick: "", pid: "", friends: [], rmUser: false, lowres: false, perfChecked: false, newThemes: [], offer: null, eventRew: {}, badges: {} });
 let S = DEF();
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 if (!S.pid) { const al = "abcdefghjkmnpqrstuvwxyz23456789"; S.pid = Array.from({ length: 8 }, () => al[Math.floor(Math.random() * al.length)]).join(""); }
@@ -32,6 +32,7 @@ function syncState() {
 }
 const theme = () => THEMES.find(t => t.id === (cur && cur.kind === "event" ? seasonOf(today()) : S.theme)) || THEMES[0];
 const totalStars = () => Object.values(S.inf.stars).reduce((a, b) => a + b, 0);
+function weekStars() { const k = weekKey(today()); if (!S.wkBase || S.wkBase.k !== k) { S.wkBase = { k, v: totalStars() }; save(); } return Math.max(0, totalStars() - S.wkBase.v); }
 const baseUrl = () => location.href.split("#")[0].split("?")[0];
 
 let W, H, D, cs, ox, oy, T = 0, cur = null, hue = 190, flash = 0, chaos = null, tutHand = null, vig = null, bloomC = null, bloomG = null;
@@ -185,7 +186,7 @@ function checkAch(extra) {
   ACHIEVEMENTS.forEach(a => { if (!S.achv[a.id] && a.ok(S, ctx)) { S.achv[a.id] = Date.now(); LGAudio.achieve(); toast("🏆 " + a.n + ": " + a.d); } });
 }
 function winLevel() {
-  cur.over = true; const starsBefore = totalStars();
+  cur.over = true; weekStars(); const starsBefore = totalStars();
   const par = cur.lv.par; let stars = cur.moves <= par ? 3 : cur.moves <= par + 2 ? 2 : 1;
   if (cur.hintUsed) stars = Math.min(stars, 2);
   cur.stars = stars; flash = S.rm ? 0 : 1; vib([30, 50, 30, 50, 90]); if (cur.tutorial) { tutHand = null; setTip(null); }
@@ -198,7 +199,7 @@ function winLevel() {
     setTimeout(() => { if (cur && cur.kind === "chaos" && chaos && !chaos.done) { chaos.k++; openLevel("chaos", chaos.k); } }, 700); return;
   }
   LGAudio.chord(2);
-  if (cur.kind === "inf") { S.inf.stars[cur.arg] = Math.max(S.inf.stars[cur.arg] || 0, stars); S.inf.level = Math.max(S.inf.level, cur.arg + 1); S.solved++; if (cur.arg === 0) S.tut = true; if (cur.arg === 1) { S.tut2 = true; S.seen.color = 1; } }
+  if (cur.kind === "inf") { S.inf.stars[cur.arg] = Math.max(S.inf.stars[cur.arg] || 0, stars); S.inf.level = Math.max(S.inf.level, cur.arg + 1); S.solved++; if (cur.arg === 0) S.tut = true; if (cur.arg === 1) { S.tut2 = true; S.seen.color = 1; } setTimeout(submitStars, 600); }
   else if (cur.kind === "daily") {
     const date = cur.arg, prev = S.daily[date];
     if (!prev && date === today()) {
@@ -490,7 +491,7 @@ function openEvent() {
   sheet(h + "</div>");
   document.querySelectorAll("#sheetBody [data-ev]").forEach(b => { b.onclick = () => { $("sheet").hidden = true; LGAudio.init(); openLevel("event", +b.dataset.ev); }; });
 }
-let rankTab = "daily";
+let rankTab = "week";
 async function apiGet(p) { const r = await fetch(apiBase() + p); if (!r.ok) throw new Error("api"); return r.json(); }
 async function apiPost(p, b) { const r = await fetch(apiBase() + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return r.ok; }
 function submitScore(kind, key, extra) {
@@ -498,9 +499,10 @@ function submitScore(kind, key, extra) {
   if (!S.nick) { setTimeout(() => toast("Задай ник в «Рейтинге», чтобы попасть в таблицу"), 2500); return; }
   apiPost("/score", Object.assign({ kind, key, pid: S.pid, nick: S.nick }, extra)).catch(() => {});
 }
+function submitStars() { if (!totalStars()) return; submitScore("stars", "all", { stars: totalStars() }); submitScore("stars", weekKey(today()), { stars: weekStars() }); }
 function lbTable(list, kind, mineFn) {
   if (!list.length) return '<div class="note">Пока пусто. Будь первым!</div>';
-  return '<table class="lb">' + list.map((r, i) => '<tr class="' + (mineFn && mineFn(r) ? "me" : "") + '"><td>' + (r.rank || i + 1) + "</td><td>" + esc(r.nick) + "</td><td>" + (kind === "chaos" ? r.score + " ур." : r.moves + " ход. " + "⭐".repeat(r.stars || 0)) + "</td></tr>").join("") + "</table>";
+  return '<table class="lb">' + list.map((r, i) => '<tr class="' + (mineFn && mineFn(r) ? "me" : "") + '"><td>' + (r.rank || i + 1) + "</td><td>" + esc(r.nick) + "</td><td>" + (kind === "stars" ? r.stars + " ⭐" : kind === "chaos" ? r.score + " ур." : r.moves + " ход. " + "⭐".repeat(r.stars || 0)) + "</td></tr>").join("") + "</table>";
 }
 async function fillRank() {
   const body = $("lbBody"), t = today(), wk = weekKey(t);
@@ -513,7 +515,7 @@ async function fillRank() {
       body.innerHTML = h;
       $("frAdd").onclick = () => { const v = $("frIn").value.trim().toLowerCase(); if (!/^[a-z0-9]{6,12}$/.test(v) || v === S.pid) { toast("Неверный код"); return; } if (S.friends.indexOf(v) < 0) S.friends.push(v); save(); fillRank(); };
     } else {
-      const kind = rankTab, key = kind === "daily" ? t : wk, j = await apiGet("/top?kind=" + kind + "&key=" + key + "&pid=" + S.pid);
+      const kind = rankTab === "chaos" ? "chaos" : "stars", key = rankTab === "all" ? "all" : wk, j = await apiGet("/top?kind=" + kind + "&key=" + key + "&pid=" + S.pid);
       let h = lbTable(j.top, kind, r => r.nick === S.nick);
       if (j.me && j.me.rank > j.top.length) h += lbTable([j.me], kind, () => true);
       body.innerHTML = h + '<div class="note">Участников: ' + j.total + "</div>";
@@ -523,7 +525,7 @@ async function fillRank() {
 function openRank() {
   const code = S.pid.toUpperCase();
   if (!apiBase()) { sheet('<h2>Рейтинг</h2><p>Онлайн-рейтинг заработает после подключения сервера (инструкция в push-worker/README.md). Пока результаты хранятся на этом устройстве.</p><div class="note">Твой код друга: <b>' + code + "</b></div>"); return; }
-  const tabs = [["daily", "Сегодня"], ["chaos", "Хаос недели"], ["friends", "Друзья"]];
+  const tabs = [["week", "⭐ Неделя"], ["all", "⭐ Всего"], ["chaos", "⚡ Хаос"], ["friends", "Друзья"]];
   let h = '<h2>Рейтинг</h2><div class="scroll">';
   if (!S.nick) h += '<p>Придумай ник (2–16 символов), чтобы попасть в таблицу.</p><div class="frow"><input id="nickIn" maxlength="16" placeholder="Ник"><button id="nickOk">OK</button></div>';
   else h += '<div class="note" style="text-align:left">Ты: <b>' + esc(S.nick) + "</b> · код друга: <b>" + code + '</b> <a id="nickEdit" style="color:#9cf;text-decoration:underline">изменить</a></div>';
@@ -533,10 +535,10 @@ function openRank() {
   if ($("nickOk")) $("nickOk").onclick = () => {
     const v = $("nickIn").value.trim();
     if (!/^[\p{L}\p{N} _.\-]{2,16}$/u.test(v)) { toast("Ник: 2–16 букв, цифр, пробел, _ . -"); return; }
-    S.nick = v; save(); const d = S.daily[today()]; if (d) submitScore("daily", today(), { moves: d.moves, stars: d.stars }); if (S.chaosBest) submitScore("chaos", weekKey(today()), { score: S.chaosBest }); openRank();
+    S.nick = v; save(); const d = S.daily[today()]; if (d) submitScore("daily", today(), { moves: d.moves, stars: d.stars }); if (S.chaosBest) submitScore("chaos", weekKey(today()), { score: S.chaosBest }); submitStars(); openRank();
   };
   if ($("nickEdit")) $("nickEdit").onclick = () => { S.nick = ""; save(); openRank(); };
-  fillRank();
+  if (S.nick) { submitStars(); setTimeout(fillRank, 600); } else fillRank();
 }
 function openHow() {
   sheet('<h2>Как играть</h2><div class="scroll"><p>Из эмиттера бьёт лазер. Тапай по белым зеркалам 🪞, чтобы повернуть их, и направь свет во все кристаллы 💎.</p><p>Серые зеркала неподвижны. Стеклянный куб 🔷 делит луч. Стены ⬛ поглощают свет.</p><p>Лучи бывают цветными: красный, зелёный и синий смешиваются. Кристалл зажигается только своим цветом. Фильтр 🔶 пропускает лишь свой цвет, а порталы 🌀 телепортируют луч к паре.</p><p>Звёзды: 3 за идеальное число ходов, 2 за идеал +2. Подсказка 💡 ограничивает результат двумя звёздами.</p><p>⚡ Хаос: 90 секунд, каждый уровень даёт +8 секунд. 🛠 Редактор: собери свой уровень и отправь ссылку.</p></div>');
