@@ -634,10 +634,9 @@ function drawGarden() {
   const rewardPlants = () => {
     Object.keys(S.eventRew || {}).forEach(k => {
       const rw = S.eventRew[k], r = rng(hashStr("rw" + k)), mk = k.split(":")[0], c = +k.split(":")[1], sn = seasonOf(mk + "-01");
-      const x = (0.06 + r() * 0.88) * W, base = H * (0.985 - r() * 0.03), hgt = zoneH * (0.6 + r() * 0.3), hh = rw.gold ? 45 : THEMES.find(q => q.id === sn).base, sw = Math.sin(T * 0.8 + c) * hgt * 0.1;
-      g.save(); g.strokeStyle = "hsla(" + hh + ",75%,55%,.5)"; g.lineWidth = 1.3 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
-      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = Math.round((rw.gold ? 21 : 16) * D) + "px system-ui,sans-serif"; g.globalAlpha = 0.8; g.fillText(EMO[sn], tx, ty); g.globalAlpha = 1;
-      if (rw.gold) { g.globalCompositeOperation = "lighter"; g.strokeStyle = "hsla(45,100%,65%," + (0.25 + 0.2 * Math.sin(T * 2 + c)) + ")"; g.lineWidth = 1.5 * D; g.beginPath(); g.arc(tx, ty, 15 * D, 0, 6.28); g.stroke(); }
+      const x = (0.06 + r() * 0.88) * W, base = H * (0.955 + r() * 0.03), hgt = zoneH * (0.34 + r() * 0.3), hh = rw.gold ? 45 : THEMES.find(q => q.id === sn).base, sw = Math.sin((S.rm ? 0 : T * 0.6) * 0.8 + c) * hgt * 0.1;
+      g.save(); g.strokeStyle = "hsla(" + hh + ",70%,50%,.4)"; g.lineWidth = 1.2 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
+      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "hsla(" + hh + ",90%,65%," + (rw.gold ? 0.13 : 0.09) + ")"; g.beginPath(); g.arc(tx, ty, (rw.gold ? 15 : 12) * D * (1 + 0.1 * Math.sin((S.rm ? 0 : T * 0.6) * 1.5 + c)), 0, 6.28); g.fill(); g.fillStyle = "#fff"; g.font = Math.round((rw.gold ? 17 : 15) * D) + "px system-ui,sans-serif"; g.globalAlpha = 0.75; g.fillText(EMO[sn], tx, ty); g.globalAlpha = 1;
       g.restore(); gardenHits.push({ x: tx, y: ty, n: 0, k: "e", s: rw.gold ? 3 : 2, h: hh, ek: k, gold: rw.gold });
     });
   };
@@ -645,7 +644,7 @@ function drawGarden() {
   arr.forEach(p => { p.dep = rng(hashStr("dp" + p.k + p.n))(); }); arr.sort((a, b) => a.dep - b.dep);
   const tb = theme().base;
   arr.forEach(p => {
-    const r = rng(hashStr("pl" + p.k + p.n)), dep = p.dep, x = (0.03 + 0.94 * ((p.n * 0.61803 + (p.k === "d" ? 0.3 : 0) + r() * 0.04) % 1)) * W, base = H * (0.95 + dep * 0.035), hill = 0.8 + 0.2 * Math.sin(x / W * 6.3 + 1.3), hgt = zoneH * (0.26 + p.s * 0.13 + r() * 0.18) * (0.72 + 0.3 * dep) * hill;
+    const r = rng(hashStr("pl" + p.k + p.n)), dep = p.dep, x = (0.03 + 0.94 * ((p.n * 0.61803 + (p.k === "d" ? 0.3 : 0) + r() * 0.04) % 1)) * W, base = H * (0.95 + dep * 0.035), hill = 1, hgt = zoneH * (0.26 + p.s * 0.13 + r() * 0.18) * (0.72 + 0.3 * dep) * hill;
     const h = p.k === "d" ? 45 : (tb + ((p.n * 37) % 120) - 60 + 360) % 360, ts = S.rm ? 0 : T * 0.6, sw = Math.sin(ts * 0.8 + p.n) * hgt * 0.1, kind = p.k === "d" ? 0 : p.n % 3, sz = (0.8 + 0.2 * p.s) * (0.75 + 0.35 * dep), al = 0.3 + 0.45 * dep;
     g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.7; g.strokeStyle = "hsla(" + h + ",70%,50%,.7)"; g.lineWidth = 1.2 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
     g.fillStyle = "hsla(" + (h + 25) + ",65%,50%,.45)";
