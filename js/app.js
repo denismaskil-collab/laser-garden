@@ -628,32 +628,35 @@ function gardenTap(e) {
 }
 function drawGarden() {
   gardenHits.length = 0;
+  const sl = $("statline"), slB = sl && sl.getBoundingClientRect && !$("menu").hidden ? sl.getBoundingClientRect().bottom * D : H * 0.8, zoneH = Math.min(H * 0.3, Math.max(H * 0.1, H * 0.985 - slB - 30 * D));
   const list = []; Object.keys(S.inf.stars).forEach(n => list.push({ n: +n, s: S.inf.stars[n], k: "i" })); Object.keys(S.daily).forEach(d => list.push({ n: hashStr(d) % 1000, s: S.daily[d].stars, k: "d", d }));
-  list.sort((a, b) => a.n - b.n); const arr = list.slice(-(S.rm ? 50 : 90)); g.globalCompositeOperation = "lighter";
+  list.sort((a, b) => a.n - b.n); const arr = list.slice(-(S.rm ? 50 : 100)); g.globalCompositeOperation = "lighter";
   const rewardPlants = () => {
     Object.keys(S.eventRew || {}).forEach(k => {
       const rw = S.eventRew[k], r = rng(hashStr("rw" + k)), mk = k.split(":")[0], c = +k.split(":")[1], sn = seasonOf(mk + "-01");
-      const x = (0.06 + r() * 0.88) * W, base = H * (0.985 - r() * 0.03), hgt = H * (0.075 + r() * 0.05), hh = rw.gold ? 45 : THEMES.find(q => q.id === sn).base, sw = Math.sin(T * 0.8 + c) * hgt * 0.1;
+      const x = (0.06 + r() * 0.88) * W, base = H * (0.985 - r() * 0.03), hgt = zoneH * (0.45 + r() * 0.4), hh = rw.gold ? 45 : THEMES.find(q => q.id === sn).base, sw = Math.sin(T * 0.8 + c) * hgt * 0.1;
       g.save(); g.strokeStyle = "hsla(" + hh + ",80%,55%,.6)"; g.lineWidth = 2 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
-      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = Math.round((rw.gold ? 30 : 24) * D) + "px system-ui,sans-serif"; g.fillText(EMO[sn], tx, ty);
-      if (rw.gold) { g.globalCompositeOperation = "lighter"; g.strokeStyle = "hsla(45,100%,65%," + (0.4 + 0.3 * Math.sin(T * 2 + c)) + ")"; g.lineWidth = 2 * D; g.beginPath(); g.arc(tx, ty, 22 * D, 0, 6.28); g.stroke(); }
+      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = Math.round((rw.gold ? 22 : 17) * D) + "px system-ui,sans-serif"; g.globalAlpha = 0.85; g.fillText(EMO[sn], tx, ty); g.globalAlpha = 1;
+      if (rw.gold) { g.globalCompositeOperation = "lighter"; g.strokeStyle = "hsla(45,100%,65%," + (0.25 + 0.2 * Math.sin(T * 2 + c)) + ")"; g.lineWidth = 1.5 * D; g.beginPath(); g.arc(tx, ty, 15 * D, 0, 6.28); g.stroke(); }
       g.restore(); gardenHits.push({ x: tx, y: ty, n: 0, k: "e", s: rw.gold ? 3 : 2, h: hh, ek: k, gold: rw.gold });
     });
   };
-  const gg = g.createLinearGradient(0, H, 0, H * 0.82); gg.addColorStop(0, "hsla(" + hue + ",90%,50%,.14)"); gg.addColorStop(1, "hsla(" + hue + ",90%,50%,0)"); g.fillStyle = gg; g.fillRect(0, H * 0.82, W, H * 0.18);
+  const gg = g.createLinearGradient(0, H, 0, H - zoneH * 0.8); gg.addColorStop(0, "hsla(" + hue + ",90%,50%,.14)"); gg.addColorStop(1, "hsla(" + hue + ",90%,50%,0)"); g.fillStyle = gg; g.fillRect(0, H - zoneH * 0.8, W, zoneH * 0.8);
+  arr.forEach(p => { p.dep = rng(hashStr("dp" + p.k + p.n))(); }); arr.sort((a, b) => a.dep - b.dep);
+  const tb = theme().base;
   arr.forEach(p => {
-    const r = rng(hashStr("pl" + p.k + p.n)), x = (0.04 + r() * 0.92) * W, base = H * (0.985 - r() * 0.04), hgt = H * (0.035 + p.s * 0.016 + r() * 0.035);
-    const h = p.k === "d" ? 45 : (theme().base + p.n * 23) % 360, ts = S.rm ? 0 : T, sw = Math.sin(ts * 0.8 + p.n) * hgt * 0.12, kind = p.k === "d" ? 0 : p.n % 3, sz = 0.8 + 0.2 * p.s;
-    g.globalCompositeOperation = "source-over"; g.globalAlpha = 0.5; g.strokeStyle = "hsla(" + h + ",75%,50%,.6)"; g.lineWidth = 1.6 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
-    g.fillStyle = "hsla(" + (h + 25) + ",70%,52%,.4)";
-    [0.4, 0.68].forEach((t, li) => { const u = 1 - t, lx = u * u * x + 2 * u * t * (x + sw * 0.5) + t * t * (x + sw), ly = u * u * base + 2 * u * t * (base - hgt * 0.5) + t * t * (base - hgt), d = li ? 1 : -1; g.beginPath(); g.ellipse(lx + d * 5 * D, ly, 6 * D, 2.4 * D, d * -0.6, 0, 6.28); g.fill(); });
-    const tx = x + sw, ty = base - hgt; gardenHits.push({ x: tx, y: ty, n: p.n, k: p.k, s: p.s, h, d: p.d });
-    g.fillStyle = "hsla(" + h + ",85%,68%,.8)";
+    const r = rng(hashStr("pl" + p.k + p.n)), dep = p.dep, x = (0.04 + r() * 0.92) * W, base = H * (0.94 + dep * 0.045), hill = 0.8 + 0.2 * Math.sin(x / W * 6.3 + 1.3), hgt = zoneH * (0.26 + p.s * 0.13 + r() * 0.18) * (0.72 + 0.3 * dep) * hill;
+    const h = p.k === "d" ? 45 : (tb + ((p.n * 37) % 120) - 60 + 360) % 360, ts = S.rm ? 0 : T * 0.6, sw = Math.sin(ts * 0.8 + p.n) * hgt * 0.1, kind = p.k === "d" ? 0 : p.n % 3, sz = (0.8 + 0.2 * p.s) * (0.75 + 0.35 * dep), al = 0.3 + 0.45 * dep;
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.7; g.strokeStyle = "hsla(" + h + ",70%,50%,.7)"; g.lineWidth = 1.5 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
+    g.fillStyle = "hsla(" + (h + 25) + ",65%,50%,.45)";
+    [0.4, 0.68].forEach((t, li) => { const u = 1 - t, lx = u * u * x + 2 * u * t * (x + sw * 0.5) + t * t * (x + sw), ly = u * u * base + 2 * u * t * (base - hgt * 0.5) + t * t * (base - hgt), d = li ? 1 : -1; g.beginPath(); g.ellipse(lx + d * 5 * D * sz, ly, 6 * D * sz, 2.4 * D * sz, d * -0.6, 0, 6.28); g.fill(); });
+    g.globalAlpha = al; const tx = x + sw, ty = base - hgt; gardenHits.push({ x: tx, y: ty, n: p.n, k: p.k, s: p.s, h, d: p.d });
+    g.fillStyle = "hsla(" + h + ",80%,70%,.85)";
     if (kind === 0) { const np = p.s + 3; for (let i = 0; i < np; i++) { const a = i / np * 6.283 + ts * 0.3; g.beginPath(); g.ellipse(tx + Math.cos(a) * 7 * D * sz, ty + Math.sin(a) * 7 * D * sz, 5 * D * sz, 3 * D * sz, a, 0, 6.28); g.fill(); } }
     else if (kind === 1) { for (let q = -1; q <= 1; q++) { g.beginPath(); g.ellipse(tx + q * 3.6 * D * sz, ty - 3 * D * sz, 3.2 * D * sz, 7 * D * sz, q * 0.35, 0, 6.28); g.fill(); } }
-    else { g.strokeStyle = "hsla(" + h + ",100%,75%,.7)"; g.lineWidth = 1.5 * D; g.beginPath(); g.arc(tx, ty, (5 + p.s * 1.5) * D, 0, 6.28); g.stroke(); }
-    g.beginPath(); g.arc(tx, ty, (p.s >= 3 ? 4 : 2.8) * D, 0, 6.28); g.fill();
-    if (p.s >= 3) { g.fillStyle = "hsla(" + h + ",100%,70%,.1)"; g.beginPath(); g.arc(tx, ty, 14 * D * (1 + 0.2 * Math.sin(ts * 2 + p.n)), 0, 6.28); g.fill(); }
+    else { g.strokeStyle = "hsla(" + h + ",90%,75%,.7)"; g.lineWidth = 1.3 * D; g.beginPath(); g.arc(tx, ty, (5 + p.s * 1.5) * D * sz, 0, 6.28); g.stroke(); }
+    g.beginPath(); g.arc(tx, ty, (p.s >= 3 ? 4 : 2.8) * D * sz, 0, 6.28); g.fill();
+    if (p.s >= 3) { g.fillStyle = "hsla(" + h + ",100%,70%,.09)"; g.beginPath(); g.arc(tx, ty, 16 * D * sz * (1 + 0.15 * Math.sin(ts * 2 + p.n)), 0, 6.28); g.fill(); }
     g.globalAlpha = 1;
   });
   rewardPlants();
