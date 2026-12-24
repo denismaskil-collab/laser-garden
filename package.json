@@ -1,6 +1,6 @@
 {
   "name": "laser-garden",
-  "version": "5.7.3",
+  "version": "5.7.4",
   "private": true,
   "description": "Laser Garden: световая головоломка",
   "scripts": {

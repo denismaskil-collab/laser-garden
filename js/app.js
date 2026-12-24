@@ -387,7 +387,7 @@ function refreshMenu() {
   $("btnSet").textContent = "Настройки" + (S.newThemes && S.newThemes.length ? " ●" : "");
   $("achSub").textContent = Object.keys(S.achv).length + "/" + ACHIEVEMENTS.length;
   const solvedInf = Object.keys(S.inf.stars).length, bloom = solvedInf ? Math.round(100 * totalStars() / (3 * solvedInf)) : 0;
-  $("statline").textContent = "Пройдено: " + S.solved + " · звёзд: " + totalStars() + " · серия: " + (streakAlive() ? S.streak.count : 0) + " 🔥 · ❄️ " + S.freezes + " · цветение " + bloom + "%";
+  $("statline").textContent = "Пройдено " + S.solved + " · ⭐ " + totalStars() + " · 🔥 " + (streakAlive() ? S.streak.count : 0) + " · ❄️ " + S.freezes + " · цветение " + bloom + "%";
 }
 setInterval(() => {
   if ($("menu").hidden) return; const t = today();
@@ -630,13 +630,13 @@ function drawGarden() {
   gardenHits.length = 0;
   const sl = $("statline"), slB = sl && sl.getBoundingClientRect && !$("menu").hidden ? sl.getBoundingClientRect().bottom * D : H * 0.8, zoneH = Math.min(H * 0.3, Math.max(H * 0.1, H * 0.985 - slB - 30 * D));
   const list = []; Object.keys(S.inf.stars).forEach(n => list.push({ n: +n, s: S.inf.stars[n], k: "i" })); Object.keys(S.daily).forEach(d => list.push({ n: hashStr(d) % 1000, s: S.daily[d].stars, k: "d", d }));
-  list.sort((a, b) => a.n - b.n); const arr = list.slice(-(S.rm ? 50 : 100)); g.globalCompositeOperation = "lighter";
+  list.sort((a, b) => a.n - b.n); const arr = list.slice(-(S.rm ? 36 : 56)); g.globalCompositeOperation = "lighter";
   const rewardPlants = () => {
     Object.keys(S.eventRew || {}).forEach(k => {
       const rw = S.eventRew[k], r = rng(hashStr("rw" + k)), mk = k.split(":")[0], c = +k.split(":")[1], sn = seasonOf(mk + "-01");
-      const x = (0.06 + r() * 0.88) * W, base = H * (0.985 - r() * 0.03), hgt = zoneH * (0.45 + r() * 0.4), hh = rw.gold ? 45 : THEMES.find(q => q.id === sn).base, sw = Math.sin(T * 0.8 + c) * hgt * 0.1;
-      g.save(); g.strokeStyle = "hsla(" + hh + ",80%,55%,.6)"; g.lineWidth = 2 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
-      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = Math.round((rw.gold ? 22 : 17) * D) + "px system-ui,sans-serif"; g.globalAlpha = 0.85; g.fillText(EMO[sn], tx, ty); g.globalAlpha = 1;
+      const x = (0.06 + r() * 0.88) * W, base = H * (0.985 - r() * 0.03), hgt = zoneH * (0.6 + r() * 0.3), hh = rw.gold ? 45 : THEMES.find(q => q.id === sn).base, sw = Math.sin(T * 0.8 + c) * hgt * 0.1;
+      g.save(); g.strokeStyle = "hsla(" + hh + ",75%,55%,.5)"; g.lineWidth = 1.3 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
+      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = Math.round((rw.gold ? 21 : 16) * D) + "px system-ui,sans-serif"; g.globalAlpha = 0.8; g.fillText(EMO[sn], tx, ty); g.globalAlpha = 1;
       if (rw.gold) { g.globalCompositeOperation = "lighter"; g.strokeStyle = "hsla(45,100%,65%," + (0.25 + 0.2 * Math.sin(T * 2 + c)) + ")"; g.lineWidth = 1.5 * D; g.beginPath(); g.arc(tx, ty, 15 * D, 0, 6.28); g.stroke(); }
       g.restore(); gardenHits.push({ x: tx, y: ty, n: 0, k: "e", s: rw.gold ? 3 : 2, h: hh, ek: k, gold: rw.gold });
     });
@@ -645,9 +645,9 @@ function drawGarden() {
   arr.forEach(p => { p.dep = rng(hashStr("dp" + p.k + p.n))(); }); arr.sort((a, b) => a.dep - b.dep);
   const tb = theme().base;
   arr.forEach(p => {
-    const r = rng(hashStr("pl" + p.k + p.n)), dep = p.dep, x = (0.04 + r() * 0.92) * W, base = H * (0.94 + dep * 0.045), hill = 0.8 + 0.2 * Math.sin(x / W * 6.3 + 1.3), hgt = zoneH * (0.26 + p.s * 0.13 + r() * 0.18) * (0.72 + 0.3 * dep) * hill;
+    const r = rng(hashStr("pl" + p.k + p.n)), dep = p.dep, x = (0.03 + 0.94 * ((p.n * 0.61803 + (p.k === "d" ? 0.3 : 0) + r() * 0.04) % 1)) * W, base = H * (0.95 + dep * 0.035), hill = 0.8 + 0.2 * Math.sin(x / W * 6.3 + 1.3), hgt = zoneH * (0.26 + p.s * 0.13 + r() * 0.18) * (0.72 + 0.3 * dep) * hill;
     const h = p.k === "d" ? 45 : (tb + ((p.n * 37) % 120) - 60 + 360) % 360, ts = S.rm ? 0 : T * 0.6, sw = Math.sin(ts * 0.8 + p.n) * hgt * 0.1, kind = p.k === "d" ? 0 : p.n % 3, sz = (0.8 + 0.2 * p.s) * (0.75 + 0.35 * dep), al = 0.3 + 0.45 * dep;
-    g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.7; g.strokeStyle = "hsla(" + h + ",70%,50%,.7)"; g.lineWidth = 1.5 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = al * 0.7; g.strokeStyle = "hsla(" + h + ",70%,50%,.7)"; g.lineWidth = 1.2 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
     g.fillStyle = "hsla(" + (h + 25) + ",65%,50%,.45)";
     [0.4, 0.68].forEach((t, li) => { const u = 1 - t, lx = u * u * x + 2 * u * t * (x + sw * 0.5) + t * t * (x + sw), ly = u * u * base + 2 * u * t * (base - hgt * 0.5) + t * t * (base - hgt), d = li ? 1 : -1; g.beginPath(); g.ellipse(lx + d * 5 * D * sz, ly, 6 * D * sz, 2.4 * D * sz, d * -0.6, 0, 6.28); g.fill(); });
     g.globalAlpha = al; const tx = x + sw, ty = base - hgt; gardenHits.push({ x: tx, y: ty, n: p.n, k: p.k, s: p.s, h, d: p.d });
@@ -656,7 +656,6 @@ function drawGarden() {
     else if (kind === 1) { for (let q = -1; q <= 1; q++) { g.beginPath(); g.ellipse(tx + q * 3.6 * D * sz, ty - 3 * D * sz, 3.2 * D * sz, 7 * D * sz, q * 0.35, 0, 6.28); g.fill(); } }
     else { g.strokeStyle = "hsla(" + h + ",90%,75%,.7)"; g.lineWidth = 1.3 * D; g.beginPath(); g.arc(tx, ty, (5 + p.s * 1.5) * D * sz, 0, 6.28); g.stroke(); }
     g.beginPath(); g.arc(tx, ty, (p.s >= 3 ? 4 : 2.8) * D * sz, 0, 6.28); g.fill();
-    if (p.s >= 3) { g.fillStyle = "hsla(" + h + ",100%,70%,.09)"; g.beginPath(); g.arc(tx, ty, 16 * D * sz * (1 + 0.15 * Math.sin(ts * 2 + p.n)), 0, 6.28); g.fill(); }
     g.globalAlpha = 1;
   });
   rewardPlants();
@@ -748,7 +747,7 @@ function loop(n) {
     if (cur.hasTimed && !cur.over) updateCharge(dt);
   } else drawMenuScene();
   particles(dt);
-  if (!S.rm && bloomG) { bloomG.clearRect(0, 0, bloomC.width, bloomC.height); bloomG.drawImage(cv, 0, 0, bloomC.width, bloomC.height); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.55; g.drawImage(bloomC, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }
+  if (!S.rm && bloomG) { bloomG.clearRect(0, 0, bloomC.width, bloomC.height); bloomG.drawImage(cv, 0, 0, bloomC.width, bloomC.height); g.globalCompositeOperation = "lighter"; g.globalAlpha = cur ? 0.55 : 0.2; g.drawImage(bloomC, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }
   if (vig) { g.fillStyle = vig; g.fillRect(0, 0, W, H); }
   if (flash > 0) { g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(255,255,255," + flash * 0.16 + ")"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over"; flash = Math.max(0, flash - dt * 1.4); }
   requestAnimationFrame(loop);
