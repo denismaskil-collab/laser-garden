@@ -631,12 +631,21 @@ function drawGarden() {
   const sl = $("statline"), slB = sl && sl.getBoundingClientRect && !$("menu").hidden ? sl.getBoundingClientRect().bottom * D : H * 0.8, zoneH = Math.min(H * 0.3, Math.max(H * 0.1, H * 0.985 - slB - 30 * D));
   const list = []; Object.keys(S.inf.stars).forEach(n => list.push({ n: +n, s: S.inf.stars[n], k: "i" })); Object.keys(S.daily).forEach(d => list.push({ n: hashStr(d) % 1000, s: S.daily[d].stars, k: "d", d }));
   list.sort((a, b) => a.n - b.n); const arr = list.slice(-(S.rm ? 36 : 56)); g.globalCompositeOperation = "lighter";
+const seasonBloom = (sn, x, y, gold, ph) => {
+    const u = D * (gold ? 1.15 : 1), ro = S.rm ? 0 : Math.sin(ph) * 0.08; g.save(); g.translate(x, y); g.rotate(ro); g.globalAlpha = 0.9;
+    if (sn === "winter") { g.strokeStyle = "hsla(195,95%,88%,.9)"; g.lineWidth = 1.3 * D; g.lineCap = "round"; for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -9 * u); g.moveTo(0, -5.5 * u); g.lineTo(-3 * u, -8 * u); g.moveTo(0, -5.5 * u); g.lineTo(3 * u, -8 * u); g.stroke(); } g.fillStyle = "hsla(195,100%,92%,.95)"; g.beginPath(); g.arc(0, 0, 1.8 * u, 0, 6.28); g.fill(); }
+    else if (sn === "spring") { g.fillStyle = "hsla(335,85%,78%,.85)"; for (let i = 0; i < 5; i++) { g.rotate(1.2566); g.beginPath(); g.ellipse(0, -5.2 * u, 3.6 * u, 5 * u, 0, 0, 6.28); g.fill(); } g.fillStyle = "hsla(48,100%,70%,.95)"; g.beginPath(); g.arc(0, 0, 2.2 * u, 0, 6.28); g.fill(); }
+    else if (sn === "summer") { g.fillStyle = "hsla(46,100%,62%,.85)"; for (let i = 0; i < 12; i++) { g.rotate(0.5236); g.beginPath(); g.ellipse(0, -7 * u, 1.8 * u, 4.2 * u, 0, 0, 6.28); g.fill(); } g.fillStyle = "hsla(28,80%,38%,.95)"; g.beginPath(); g.arc(0, 0, 3.6 * u, 0, 6.28); g.fill(); }
+    else { for (let i = 0; i < 5; i++) { g.rotate(1.2566); g.fillStyle = "hsla(" + (18 + i * 7) + ",90%,58%,.85)"; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(3.8 * u, -5 * u, 0, -10 * u); g.quadraticCurveTo(-3.8 * u, -5 * u, 0, 0); g.fill(); } g.fillStyle = "hsla(40,100%,70%,.9)"; g.beginPath(); g.arc(0, 0, 1.6 * u, 0, 6.28); g.fill(); }
+    if (gold) { g.fillStyle = "hsla(48,100%,80%,.95)"; g.beginPath(); g.moveTo(0, -3.4 * u); g.lineTo(1 * u, -1 * u); g.lineTo(3.4 * u, 0); g.lineTo(1 * u, 1 * u); g.lineTo(0, 3.4 * u); g.lineTo(-1 * u, 1 * u); g.lineTo(-3.4 * u, 0); g.lineTo(-1 * u, -1 * u); g.closePath(); g.fill(); }
+    g.restore();
+  };
   const rewardPlants = () => {
     Object.keys(S.eventRew || {}).forEach(k => {
       const rw = S.eventRew[k], r = rng(hashStr("rw" + k)), mk = k.split(":")[0], c = +k.split(":")[1], sn = seasonOf(mk + "-01");
       const x = (0.06 + r() * 0.88) * W, base = H * (0.955 + r() * 0.03), hgt = zoneH * (0.34 + r() * 0.3), hh = rw.gold ? 45 : THEMES.find(q => q.id === sn).base, sw = Math.sin((S.rm ? 0 : T * 0.6) * 0.8 + c) * hgt * 0.1;
       g.save(); g.strokeStyle = "hsla(" + hh + ",70%,50%,.4)"; g.lineWidth = 1.2 * D; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + sw * 0.5, base - hgt * 0.5, x + sw, base - hgt); g.stroke();
-      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "hsla(" + hh + ",90%,65%," + (rw.gold ? 0.13 : 0.09) + ")"; g.beginPath(); g.arc(tx, ty, (rw.gold ? 15 : 12) * D * (1 + 0.1 * Math.sin((S.rm ? 0 : T * 0.6) * 1.5 + c)), 0, 6.28); g.fill(); g.fillStyle = "#fff"; g.font = Math.round((rw.gold ? 17 : 15) * D) + "px system-ui,sans-serif"; g.globalAlpha = 0.75; g.fillText(EMO[sn], tx, ty); g.globalAlpha = 1;
+      const tx = x + sw, ty = base - hgt; g.globalCompositeOperation = "source-over"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "hsla(" + hh + ",90%,65%," + (rw.gold ? 0.16 : 0.1) + ")"; g.beginPath(); g.arc(tx, ty, (rw.gold ? 17 : 13) * D * (1 + 0.1 * Math.sin((S.rm ? 0 : T * 0.6) * 1.5 + c)), 0, 6.28); g.fill(); seasonBloom(sn, tx, ty, rw.gold, T * 0.5 + c); g.globalAlpha = 1;
       g.restore(); gardenHits.push({ x: tx, y: ty, n: 0, k: "e", s: rw.gold ? 3 : 2, h: hh, ek: k, gold: rw.gold });
     });
   };
