@@ -5,6 +5,9 @@ const THEMES = [
   { id: "ocean", name: "Океан", need: 15, base: 205, sat: 75, bg: "#010a16" },
   { id: "sunset", name: "Закат", need: 40, base: 18, sat: 70, bg: "#13040b" },
   { id: "space", name: "Космос", need: 80, base: 268, sat: 65, bg: "#030013" },
+  { id: "forest", name: "Лес 🌲", need: 120, base: 150, sat: 60, bg: "#020e07" },
+  { id: "sakura", name: "Сакура 🌸", need: 170, base: 330, sat: 65, bg: "#12030c" },
+  { id: "volcano", name: "Вулкан 🌋", need: 230, base: 8, sat: 80, bg: "#140302" },
   { id: "winter", name: "Зима ❄", need: 0, season: "winter", base: 205, sat: 60, bg: "#020a18" },
   { id: "spring", name: "Весна 🌿", need: 0, season: "spring", base: 132, sat: 60, bg: "#03100a" },
   { id: "summer", name: "Лето ☀", need: 0, season: "summer", base: 42, sat: 75, bg: "#140d02" },
@@ -28,7 +31,21 @@ const ACHIEVEMENTS = [
   { id: "prism", n: "Радужный луч", d: "Пройди уровень с призмой", ok: (S, c) => c.prism },
   { id: "charge", n: "Терпение", d: "Пройди уровень с заряжаемым кристаллом", ok: (S, c) => c.timed },
   { id: "golden", n: "Золотой цветок", d: "Получи золотой цветок в сезонном саду", ok: (S) => Object.keys(S.eventRew || {}).some(k => S.eventRew[k].gold) },
-  { id: "freeze", n: "Ледяное сердце", d: "Спаси серию заморозкой", ok: (S) => S.freezeUsed >= 1 }
+  { id: "freeze", n: "Ледяное сердце", d: "Спаси серию заморозкой", ok: (S) => S.freezeUsed >= 1 },
+  { id: "hundred", n: "Сотня", d: "Пройди 100 уровней", ok: (S) => S.solved >= 100 },
+  { id: "legend", n: "Легенда сада", d: "Пройди 250 уровней", ok: (S) => S.solved >= 250 },
+  { id: "stars150", n: "Звёздный дождь", d: "Набери 150 звёзд", ok: (S, c) => c.totalStars >= 150 },
+  { id: "stars300", n: "Млечный путь", d: "Набери 300 звёзд", ok: (S, c) => c.totalStars >= 300 },
+  { id: "collector", n: "Коллекционер", d: "Открой все темы за звёзды", ok: (S, c) => c.totalStars >= 230 },
+  { id: "perf10", n: "Безупречный", d: "10 идеальных уровней подряд", ok: (S) => S.perfectRun >= 10 },
+  { id: "nohint25", n: "Чистая работа", d: "25 уровней подряд без подсказок", ok: (S) => S.noHintRun >= 25 },
+  { id: "streak14", n: "Две недели света", d: "Серия ежедневных садов: 14 дней", ok: (S) => S.streak.count >= 14 },
+  { id: "streak30", n: "Месяц света", d: "Серия ежедневных садов: 30 дней", ok: (S) => S.streak.count >= 30 },
+  { id: "chaos20", n: "Повелитель хаоса", d: "Реши 20 уровней в режиме «Хаос»", ok: (S) => S.chaosBest >= 20 },
+  { id: "master15", n: "Гроссмейстер", d: "Пройди 15 уровней режима «Мастер»", ok: (S) => S.master.best >= 15 },
+  { id: "builder3", n: "Зодчий", d: "Опубликуй 3 своих уровня", ok: (S) => S.published >= 3 },
+  { id: "hoard", n: "Запасливый", d: "Накопи 3 заморозки серии", ok: (S) => S.freezes >= 3 },
+  { id: "badges3", n: "Коллекция значков", d: "Получи 3 значка месяцев", ok: (S) => Object.keys(S.badges || {}).length >= 3 }
 ];
 const TIPS = {
   color: "🌈 Лучи бывают цветными. Красный + синий дают пурпур, а кристалл загорается только нужным цветом.",

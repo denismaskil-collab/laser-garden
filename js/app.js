@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const cv = $("cv"); let g = cv.getContext("2d");
 const rootEl = document.documentElement, KEY = "laser-garden-v2";
 
-const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, wkBase: { k: "", v: 0 }, published: 0, solved: 0, notify: false, tut2: false, freezes: 0, freezeUsed: 0, unlock: {}, event: {}, master: { level: 0, best: 0 }, nick: "", pid: "", friends: [], rmUser: false, lowres: false, perfChecked: false, newThemes: [], offer: null, eventRew: {}, badges: {} });
+const DEF = () => ({ inf: { level: 0, stars: {} }, daily: {}, streak: { count: 0, last: "", best: 0 }, sound: true, music: true, vib: true, cb: false, rm: false, theme: "neon", tut: false, seen: {}, achv: {}, perfectRun: 0, noHintRun: 0, chaosBest: 0, wkBase: { k: "", v: 0 }, sent: {}, published: 0, solved: 0, notify: false, tut2: false, freezes: 0, freezeUsed: 0, unlock: {}, event: {}, master: { level: 0, best: 0 }, nick: "", pid: "", friends: [], rmUser: false, lowres: false, perfChecked: false, newThemes: [], offer: null, eventRew: {}, badges: {} });
 let S = DEF();
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 if (!S.pid) { const al = "abcdefghjkmnpqrstuvwxyz23456789"; S.pid = Array.from({ length: 8 }, () => al[Math.floor(Math.random() * al.length)]).join(""); }
@@ -479,8 +479,8 @@ function registerSW() {
 function openEvent() {
   const t = today(), mk = monthKey(t), cNow = chapterOf(t), sn = seasonOf(t), th = THEMES.find(x => x.id === sn), dim = daysInMonth(t);
   const st = S.event[mk] || [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]], rew = S.eventRew || {};
-  const pct = Math.max(2, Math.min(100, Math.round(100 * (1 - monthLeftMs() / (dim * 86400000)))));
-  let h = "<h2>" + EMO[sn] + " " + eventName(t) + "</h2><p>" + MONTH_NAMES[+t.split("-")[1] - 1] + ": " + leftText() + ". Проходи главы и собирай сезонные цветки. За все " + EVENT_TOTAL + " уровней: тема «" + th.name + "» и значок месяца." + (S.badges[mk] ? " 🏅 Значок получен!" : "") + '</p><div class="bar"><i style="width:' + pct + '%"></i></div><div class="scroll">';
+  const done = st.reduce((a, ch) => a + ch.filter(v => v > 0).length, 0), pct = Math.max(2, Math.min(100, Math.round(100 * done / EVENT_TOTAL)));
+  let h = "<h2>" + EMO[sn] + " " + eventName(t) + "</h2><p>" + MONTH_NAMES[+t.split("-")[1] - 1] + ": " + leftText().replace(/\.$/, "") + ". Проходи главы и собирай сезонные цветки. За все " + EVENT_TOTAL + " уровней: тема «" + th.name + "» и значок месяца." + (S.badges[mk] ? " 🏅 Значок получен!" : "") + '</p><div class="bar"><i style="width:' + pct + '%"></i></div><div class="note" style="margin:0 0 6px">Пройдено ' + done + "/" + EVENT_TOTAL + '</div><div class="scroll">';
   for (let c = 0; c < 4; c++) {
     const n = chapterLevels(c), sum = st[c].reduce((a, b) => a + b, 0), done = st[c].every(v => v > 0), rw = rew[mk + ":" + c], goal = eventGoal(c), max = n * 3;
     const status = c > cNow ? "🔒 откроется " + CHAPTER_START[c] + " числа" : rw ? (rw.gold ? "✨ золотой цветок" : "🌼 цветок получен") : "открыта";
@@ -492,20 +492,29 @@ function openEvent() {
   document.querySelectorAll("#sheetBody [data-ev]").forEach(b => { b.onclick = () => { $("sheet").hidden = true; LGAudio.init(); openLevel("event", +b.dataset.ev); }; });
 }
 let rankTab = "week";
-async function apiGet(p) { const r = await fetch(apiBase() + p); if (!r.ok) throw new Error("api"); return r.json(); }
-async function apiPost(p, b) { const r = await fetch(apiBase() + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return r.ok; }
+function fetchT(url, opt, ms) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms); return fetch(url, Object.assign({}, opt, { signal: ac.signal })).finally(() => clearTimeout(tm)); }
+async function apiGet(p) { const r = await fetchT(apiBase() + p, {}, 8000); if (!r.ok) throw new Error("api"); return r.json(); }
+async function apiPost(p, b) { const r = await fetchT(apiBase() + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }, 10000); return r.ok; }
+const RC = "lg-rank-cache";
+function rcGet(k) { try { return (JSON.parse(localStorage.getItem(RC) || "{}"))[k] || ""; } catch (e) { return ""; } }
+function rcSet(k, h) { try { const o = JSON.parse(localStorage.getItem(RC) || "{}"); o[k] = h; localStorage.setItem(RC, JSON.stringify(o)); } catch (e) {} }
 function submitScore(kind, key, extra) {
-  if (!apiBase()) return;
-  if (!S.nick) { setTimeout(() => toast("Задай ник в «Рейтинге», чтобы попасть в таблицу"), 2500); return; }
-  apiPost("/score", Object.assign({ kind, key, pid: S.pid, nick: S.nick }, extra)).catch(() => {});
+  if (!apiBase()) return null;
+  if (!S.nick) { setTimeout(() => toast("Задай ник в «Рейтинге», чтобы попасть в таблицу"), 2500); return null; }
+  return apiPost("/score", Object.assign({ kind, key, pid: S.pid, nick: S.nick }, extra)).catch(() => false);
 }
-function submitStars() { if (!totalStars()) return; submitScore("stars", "all", { stars: totalStars() }); submitScore("stars", weekKey(today()), { stars: weekStars() }); }
+function submitStars() {
+  const a = totalStars(), w = weekStars(), wk = weekKey(today()) + ":" + w; if (!a) return; S.sent = S.sent || {};
+  if (S.sent.a !== a) { const p = submitScore("stars", "all", { stars: a }); if (p) p.then(ok => { if (ok) { S.sent.a = a; save(); } }); }
+  if (w > 0 && S.sent.w !== wk) { const p = submitScore("stars", weekKey(today()), { stars: w }); if (p) p.then(ok => { if (ok) { S.sent.w = wk; save(); } }); }
+}
 function lbTable(list, kind, mineFn) {
   if (!list.length) return '<div class="note">Пока пусто. Будь первым!</div>';
   return '<table class="lb">' + list.map((r, i) => '<tr class="' + (mineFn && mineFn(r) ? "me" : "") + '"><td>' + (r.rank || i + 1) + "</td><td>" + esc(r.nick) + "</td><td>" + (kind === "stars" ? r.stars + " ⭐" : kind === "chaos" ? r.score + " ур." : r.moves + " ход. " + "⭐".repeat(r.stars || 0)) + "</td></tr>").join("") + "</table>";
 }
 async function fillRank() {
-  const body = $("lbBody"), t = today(), wk = weekKey(t);
+  const body = $("lbBody"), t = today(), wk = weekKey(t), ck = rankTab + (rankTab === "week" ? wk : ""), cached = rankTab === "friends" ? "" : rcGet(ck);
+  if (cached) body.innerHTML = cached + '<div class="note">Обновляю…</div>';
   try {
     if (rankTab === "friends") {
       const ids = S.friends.slice(0, 20);
@@ -518,9 +527,9 @@ async function fillRank() {
       const kind = rankTab === "chaos" ? "chaos" : "stars", key = rankTab === "all" ? "all" : wk, j = await apiGet("/top?kind=" + kind + "&key=" + key + "&pid=" + S.pid);
       let h = lbTable(j.top, kind, r => r.nick === S.nick);
       if (j.me && j.me.rank > j.top.length) h += lbTable([j.me], kind, () => true);
-      body.innerHTML = h + '<div class="note">Участников: ' + j.total + "</div>";
+      h += '<div class="note">Участников: ' + j.total + "</div>"; rcSet(ck, h); body.innerHTML = h;
     }
-  } catch (e) { body.innerHTML = '<div class="note">Не удалось загрузить рейтинг. Проверь интернет.</div>'; }
+  } catch (e) { body.innerHTML = (cached || "") + '<div class="note">' + (cached ? "Нет связи с сервером, показан сохранённый рейтинг." : "Сервер не отвечает. Проверь интернет.") + ' <a id="rkRetry" style="color:#9cf;text-decoration:underline">Повторить</a></div>'; if ($("rkRetry")) $("rkRetry").onclick = () => { body.innerHTML = "Загрузка…"; fillRank(); }; }
 }
 function openRank() {
   const code = S.pid.toUpperCase();
@@ -535,10 +544,11 @@ function openRank() {
   if ($("nickOk")) $("nickOk").onclick = () => {
     const v = $("nickIn").value.trim();
     if (!/^[\p{L}\p{N} _.\-]{2,16}$/u.test(v)) { toast("Ник: 2–16 букв, цифр, пробел, _ . -"); return; }
-    S.nick = v; save(); const d = S.daily[today()]; if (d) submitScore("daily", today(), { moves: d.moves, stars: d.stars }); if (S.chaosBest) submitScore("chaos", weekKey(today()), { score: S.chaosBest }); submitStars(); openRank();
+    S.nick = v; S.sent = {}; save(); const d = S.daily[today()]; if (d) submitScore("daily", today(), { moves: d.moves, stars: d.stars }); if (S.chaosBest) submitScore("chaos", weekKey(today()), { score: S.chaosBest }); submitStars(); openRank();
   };
   if ($("nickEdit")) $("nickEdit").onclick = () => { S.nick = ""; save(); openRank(); };
-  if (S.nick) { submitStars(); setTimeout(fillRank, 600); } else fillRank();
+  if (S.nick) submitStars();
+  fillRank();
 }
 function openHow() {
   sheet('<h2>Как играть</h2><div class="scroll"><p>Из эмиттера бьёт лазер. Тапай по белым зеркалам 🪞, чтобы повернуть их, и направь свет во все кристаллы 💎.</p><p>Серые зеркала неподвижны. Стеклянный куб 🔷 делит луч. Стены ⬛ поглощают свет.</p><p>Лучи бывают цветными: красный, зелёный и синий смешиваются. Кристалл зажигается только своим цветом. Фильтр 🔶 пропускает лишь свой цвет, а порталы 🌀 телепортируют луч к паре.</p><p>Звёзды: 3 за идеальное число ходов, 2 за идеал +2. Подсказка 💡 ограничивает результат двумя звёздами.</p><p>⚡ Хаос: 90 секунд, каждый уровень даёт +8 секунд. 🛠 Редактор: собери свой уровень и отправь ссылку.</p></div>');

@@ -13,7 +13,7 @@ state="suspended";const b2=starts;LGAudio.note(3);const blocked=starts===b2;
 state="running";const s0=starts;document.hidden=true;lst.visibilitychange();LGAudio.note(3);const silentOnHide=starts===s0;const hid=[state,navigator.audioSession.type];
 document.hidden=false;lst.visibilitychange();const back=[state,navigator.audioSession.type];
 state="running";LGAudio.setMode("menu");const per={};
-for(const th of ["neon","ocean","sunset","space"]){LGAudio.setTheme(th);AC.last.currentTime+=1;ivf();const s1=starts;for(let i=0;i<40;i++){AC.last.currentTime+=0.2;ivf()}per[th]=starts-s1}
+for(const th of ["neon","ocean","sunset","forest","sakura","volcano","space"]){LGAudio.setTheme(th);AC.last.currentTime+=1;ivf();const s1=starts;for(let i=0;i<40;i++){AC.last.currentTime+=0.2;ivf()}per[th]=starts-s1}
 const themeOk=LGAudio.theme==="space"&&Object.values(per).every(n=>n>0)&&per.neon!==per.space;
 console.log(JSON.stringify({a1,t2,a2,played,blocked,hid,back,silentOnHide,per,themeOk}));
 process.exit(themeOk&&silentOnHide&&hid[0]==='suspended'&&hid[1]==='auto'&&back[0]==='running'&&back[1]==='playback'&&a1[0]===1&&a1[2]==="playback"&&t2==="ambient"&&a2[1]==="running"&&played&&blocked?0:1);
